@@ -6,6 +6,61 @@ let stats={answered:0,correct:0,streak:0,best:0},finalCounted=false;
 let cur=null; // {cat,row,value,clue,answer,alts,phase,buzzed,excluded:Set,wager}
 let timerId=null,timerEnd=0,timerTotal=0,pendingScorePop=null,timerCb=null,timerPaused=false,timerRemaining=0;
 
+
+// ---------- screen wake lock (keep phone screen awake during play) ----------
+let wakeEnabled=true,wakeWanted=false,wakeSentinel=null,wakeRequesting=false;
+try{wakeEnabled=localStorage.getItem("muldvillakWake")!=="off";}catch(e){}
+function wakeSupported(){return "wakeLock" in navigator&&typeof navigator.wakeLock.request==="function";}
+function updateWakeBtn(){
+  const b=$("wakeBtn");if(!b)return;
+  b.classList.toggle("wake-active",!!wakeSentinel);
+  b.classList.toggle("wake-off",!wakeEnabled);
+  b.classList.toggle("wake-unsupported",!wakeSupported());
+  b.setAttribute("aria-pressed",wakeEnabled?"true":"false");
+  b.textContent=wakeSentinel?"☀️ Ekraan ärkvel":(wakeEnabled?"☀️ Ekraan":"🌙 Ekraan");
+  b.title=!wakeSupported()?"Ekraani ärkvel hoidmine pole selles brauseris toetatud (nt vanem iOS Safari) — vajadusel pikenda telefoni ekraani väljalülitusaega seadetes"
+    :wakeSentinel?"Ekraan püsib mängu ajal ärkvel. Vajuta, et välja lülitada."
+    :wakeEnabled?"Ekraan hoitakse mängu ajal ärkvel. Vajuta, et välja lülitada."
+    :"Ekraani ärkvel hoidmine on välja lülitatud. Vajuta, et sisse lülitada.";
+}
+async function requestWakeLock(){
+  if(!wakeEnabled||!wakeWanted||wakeSentinel||wakeRequesting||!wakeSupported()){updateWakeBtn();return;}
+  if(document.visibilityState!=="visible"){updateWakeBtn();return;}
+  wakeRequesting=true;
+  try{
+    const sentinel=await navigator.wakeLock.request("screen");
+    wakeSentinel=sentinel;
+    sentinel.addEventListener("release",()=>{if(wakeSentinel===sentinel)wakeSentinel=null;updateWakeBtn();});
+  }catch(e){wakeSentinel=null;/* denied / low battery / unsupported: play on without it */}
+  wakeRequesting=false;updateWakeBtn();
+}
+async function releaseWakeLock(){
+  const s=wakeSentinel;wakeSentinel=null;updateWakeBtn();
+  if(s){try{await s.release();}catch(e){}}
+}
+function setWakeLockWanted(on){
+  wakeWanted=!!on;
+  if(wakeWanted)requestWakeLock();else releaseWakeLock();
+  updateWakeBtn();
+}
+window.setWakeLockWanted=setWakeLockWanted;
+// Some browsers only grant wake lock after a user gesture; any tap retries.
+document.addEventListener("pointerdown",()=>{if(wakeWanted&&!wakeSentinel)requestWakeLock();});
+document.addEventListener("visibilitychange",()=>{
+  // Browser auto-releases wake lock when tab hidden; reacquire on return.
+  if(document.visibilityState==="visible"&&wakeWanted)requestWakeLock();
+});
+document.addEventListener("DOMContentLoaded",()=>{
+  const b=$("wakeBtn");
+  if(b)b.addEventListener("click",()=>{
+    wakeEnabled=!wakeEnabled;
+    try{localStorage.setItem("muldvillakWake",wakeEnabled?"on":"off");}catch(e){}
+    if(wakeEnabled&&wakeWanted)requestWakeLock();else if(!wakeEnabled)releaseWakeLock();
+    updateWakeBtn();
+  });
+  updateWakeBtn();
+});
+
 function beep(freq,dur=0.15,type="sine"){if(!soundOn)return;try{const ctx=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)());const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.18,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+dur);}catch(e){}}
 
 // Category intro: categories reveal one by one (~2.5s, skippable).
@@ -69,7 +124,7 @@ function startGame(names,bi){
   stats={answered:0,correct:0,streak:0,best:0};finalCounted=false;
   dailyDoubles=new Set();while(dailyDoubles.size<2)dailyDoubles.add(Math.floor(Math.random()*5)+"-"+Math.floor(Math.random()*5));
   $("setup").classList.add("hidden");$("finalView").classList.add("hidden");$("clueView").classList.add("hidden");$("game").classList.remove("hidden");
-  renderBoard();playCategoryIntro(board.categories);
+  setWakeLockWanted(true);renderBoard();playCategoryIntro(board.categories);
 }
 $("startBtn").addEventListener("click",()=>{
   const n=+$("playerCount").value;
@@ -82,7 +137,7 @@ $("soloBtn").addEventListener("click",()=>{
   $("playerCount").value="1";renderNames();$("name0").value=name;
   startGame([name],+$("boardSelect").value);
 });
-$("newBtn").addEventListener("click",()=>{stopTimer();if(introFinish)introFinish();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");const rv=$("roomView");if(rv)rv.classList.add("hidden");$("setup").classList.remove("hidden");});
+$("newBtn").addEventListener("click",()=>{setWakeLockWanted(false);stopTimer();if(introFinish)introFinish();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");const rv=$("roomView");if(rv)rv.classList.add("hidden");$("setup").classList.remove("hidden");});
 $("soundBtn").addEventListener("click",e=>{soundOn=!soundOn;e.target.textContent=soundOn?"🔊":"🔇";});
 $("tvBtn").addEventListener("click",()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();});
 
@@ -287,6 +342,7 @@ function soloGrade(acc,score){
   return "🌱 Harjutamine teeb meistriks!";
 }
 function renderFinalResults(){
+  setWakeLockWanted(false); // game over; play-again startGame reacquires
   const f=board.final;
   let rows=players.map((p,i)=>{
     const ok=isCorrect(finalState.answers[i],f.answer,f.alts||[]);

@@ -62,6 +62,7 @@ async function initFirebase() {
 function showRoomView() {
   ["setup", "game", "clueView", "finalView"].forEach(id => document.getElementById(id).classList.add("hidden"));
   document.getElementById("roomView").classList.remove("hidden");
+  if (typeof window.setWakeLockWanted === "function") window.setWakeLockWanted(true);
 }
 function playersList(room) {
   return Object.entries(room.players || {}).map(([uid, p]) => ({ uid, ...p }))
@@ -293,6 +294,8 @@ function renderRoom() {
     h += scoresHtml(room) + finalHtml(room);
   }
   el.innerHTML = h;
+  if (typeof window.setWakeLockWanted === "function")
+    window.setWakeLockWanted(room.phase !== "finalDone");
   if (room.phase === "board" && !R.introDone) {
     R.introDone = true;
     if (typeof window.playCategoryIntro === "function") window.playCategoryIntro(R.board.categories);

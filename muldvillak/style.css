@@ -91,3 +91,10 @@ footer{text-align:center;opacity:.65;padding:16px;font-size:14px}
 #clueText.paused{filter:blur(14px);user-select:none}
 .grade{font-size:clamp(24px,4.5vw,38px);font-weight:900;color:#ffd94d;margin:14px 0}
 .summary{font-size:19px;line-height:1.6}
+
+/* ---- screen wake lock indicator ---- */
+.headbtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#wakeBtn{opacity:.75}
+#wakeBtn.wake-active{opacity:1;border-color:#ffd94d;box-shadow:0 0 0 2px #ffd94d55,0 0 16px #ffd94d66;color:#ffe9a3}
+#wakeBtn.wake-off{opacity:.45}
+#wakeBtn.wake-unsupported{opacity:.45;text-decoration:line-through}

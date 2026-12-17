@@ -1,7 +1,10 @@
 # MuldVillak
 
 Originaalne eestikeelne viktoriinimäng. 750 vihjet 30 laual (lisaks 30 finaaliküsimust), Kuldpanus,
-viimane küsimus panustega, helid, TV täisekraan.
+viimane küsimus panustega, helid, TV täisekraan, ekraani ärkvel hoidmine
+mängu ajal (Screen Wake Lock, ☀️ nupp; toetatud brauserites nt Chrome
+Androidis — vanem iOS Safari ei pruugi toetada, siis pikenda telefoni
+ekraani väljalülitusaega seadetes).
 
 Mäng: https://jatsku.github.io/ (ka https://jatsku.github.io/muldvillak/)
 
