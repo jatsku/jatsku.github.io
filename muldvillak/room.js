@@ -342,10 +342,11 @@ function clueHtml(room) {
     }
     if (clue.answerText != null) h += `<p>Vastus: <b>„${escapeHtml(clue.answerText)}“</b></p>`;
     if (R.role === "host") {
-      const auto = clue.answerText != null ? isCorrect(clue.answerText, R.answer, R.alts) : null;
+      const auto = clue.answerText != null ? answerMatch(clue.answerText, R.answer, R.alts) : null;
       h += `<div class="row center">
-        <button id="roomRight">✓ Õigeks${auto === true ? " (auto: jah)" : ""}</button>
-        <button id="roomWrong">✗ Valeks${auto === false ? " (auto: ei)" : ""}</button></div>
+        <button id="roomRight">✓ Õigeks${auto === "correct" ? " (auto: jah)" : auto === "close" ? " (auto: lähedal!)" : ""}</button>
+        <button id="roomWrong">✗ Valeks${auto === "wrong" ? " (auto: ei)" : ""}</button></div>
+        ${auto === "close" ? "<p class=\"dim\">Vastus on lähedal, kuid võib olla liiga üldine — otsusta sina, juht.</p>" : ""}
         <p class="dim">Õige vastus (ainult juhile): ${escapeHtml(R.answer || "")}</p>`;
     }
   } else if (clue.phase === "reveal") {

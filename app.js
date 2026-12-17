@@ -99,16 +99,42 @@ function norm(s){return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-
  .replace(/^(mis|kes|kus|milline|millised|kuidas|kui palju|mis on|kes on|kus on|mis on see|kes on see)\s+/,"").replace(/^(see|need|tema|ta)\s+/,"")
  .replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
 function lev(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;const d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=0;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n];}
-function isCorrect(input,answer,alts=[]){
-  const inp=norm(input);if(!inp)return false;
-  for(const cand of [answer,...alts]){const c=norm(cand);
-    if(inp===c)return true;
-    if(c.length>=5&&lev(inp,c)<=1)return true;
+// Generic descriptor words: answering only one of these is never enough
+// ("apteek" for Raeapteek), but dropping one is fine ("hispaania" for
+// "hispaania keel", "Pürenee" for "Pürenee poolsaar").
+const GENERIC_WORDS=new Set(["apteek","linn","keel","kaart","vain","jogi","jarv","meri","laht","poolsaar","ookean","ulikool","ooperimaja","maestik","saar","magi","isand","rist","maja","tee","turg","plats","riik","aasta","aastat"]);
+// Returns "correct" | "close" | "wrong". "close" = clearly on the right
+// track but not specific enough yet (e.g. "Rae" for "Raeapteek"): the game
+// asks the player to specify once instead of marking it wrong straight away.
+function answerMatch(input,answer,alts=[]){
+  const inp=norm(input);if(!inp)return "wrong";
+  const inpCompact=inp.replace(/ /g,""),inpWords=inp.split(" ");
+  let close=false;
+  for(const cand of [answer,...alts]){const c=norm(cand);if(!c)continue;
+    const cCompact=c.replace(/ /g,""),words=c.split(" ").filter(w=>w.length>2);
+    if(inp===c||inpCompact===cCompact)return "correct";
+    if(c.length>=5&&lev(inp,c)<=1)return "correct";
     // accept if all significant words of answer present
-    const words=c.split(" ").filter(w=>w.length>2);
-    if(words.length>1&&words.every(w=>inp.split(" ").includes(w)))return true;
-  }return false;
+    if(words.length>1&&words.every(w=>inpWords.includes(w)))return "correct";
+    // surname / last significant word alone ("Ernesaks", "merineitsi")
+    const last=words[words.length-1];
+    if(words.length>1&&last&&last.length>=4&&!GENERIC_WORDS.has(last)&&inp===last)return "correct";
+    // answer minus generic descriptors ("hispaania keel" -> "hispaania")
+    const core=words.filter(w=>!GENERIC_WORDS.has(w));
+    if(core.length&&core.length<words.length&&core.join("").length>=4&&inp===core.join(" "))return "correct";
+    // containment either way, covering at least half of the longer form
+    // ("raeapte" / "tallinna linn"); a lone generic word never counts
+    const shorter=Math.min(inpCompact.length,cCompact.length),longer=Math.max(inpCompact.length,cCompact.length);
+    const contained=cCompact.includes(inpCompact)||inpCompact.includes(cCompact);
+    if(contained&&shorter>=4&&shorter/longer>=0.5&&!GENERIC_WORDS.has(inp))return "correct";
+    // --- close, but not specific / not exact enough ---
+    if(contained&&inpCompact.length>=3&&shorter/longer>=0.25&&!GENERIC_WORDS.has(inp))close=true;
+    if(Math.max(inp.length,c.length)>=6&&lev(inp,c)<=2)close=true;
+    if(words.length>1&&words.some(w=>w.length>=3&&inpWords.includes(w)))close=true;
+  }
+  return close?"close":"wrong";
 }
+function isCorrect(input,answer,alts=[]){return answerMatch(input,answer,alts)==="correct";}
 
 // ---------- setup ----------
 function renderNames(){const n=+$("playerCount").value;$("nameFields").innerHTML="";for(let i=0;i<n;i++){const inp=document.createElement("input");inp.placeholder="Mängija "+(i+1)+" nimi";inp.value=["Sander","Mängija 2","Mängija 3","Mängija 4"][i];inp.id="name"+i;$("nameFields").appendChild(inp);}}
@@ -196,12 +222,12 @@ $("pauseBtn").addEventListener("click",()=>{
 // ---------- clue flow ----------
 function openClue(c,r){
   const cat=board.categories[c];const [clue,answer,alts]=cat.clues[r];
-  cur={c,r,value:VALUES[r],clue,answer,alts:alts||[],catName:cat.name,phase:"buzz",buzzed:null,excluded:new Set(),wager:null,dd:dailyDoubles.has(c+"-"+r)};
+  cur={c,r,value:VALUES[r],clue,answer,alts:alts||[],catName:cat.name,phase:"buzz",buzzed:null,excluded:new Set(),wager:null,dd:dailyDoubles.has(c+"-"+r),closePrompted:false,lastJudgement:null,overrideAvailable:false};
   $("game").classList.add("hidden");$("clueView").classList.remove("hidden");
   $("clueText").classList.remove("clue-anim");void $("clueText").offsetWidth;$("clueText").classList.add("clue-anim");
   $("feedback").textContent="";$("feedback").className="";
   $("answerArea").classList.add("hidden");$("wagerArea").classList.add("hidden");$("backBtn").classList.add("hidden");
-  $("hostRight").classList.add("hidden");$("hostWrong").classList.add("hidden");$("hostReveal").classList.remove("hidden");
+  $("hostRight").classList.add("hidden");$("hostWrong").classList.add("hidden");$("overrideBtn").classList.add("hidden");$("hostReveal").classList.remove("hidden");
   if(cur.dd){
     sndDD();
     $("clueMeta").textContent="★ KULDPANUS ★ "+cat.name;
@@ -237,7 +263,7 @@ function renderBuzz(){
 }
 function buzz(i){
   if(!cur||cur.phase!=="buzz"||cur.excluded.has(i))return;
-  sndBuzz();stopTimer();cur.phase="answer";cur.buzzed=i;
+  sndBuzz();stopTimer();cur.phase="answer";cur.buzzed=i;cur.closePrompted=false;cur.overrideAvailable=false;$("overrideBtn").classList.add("hidden");
   $("buzzArea").innerHTML="";
   $("answeringWho").textContent=players[i].name+" vastab ("+(cur.wager??cur.value)+" punkti):";
   $("answerArea").classList.remove("hidden");$("answerInput").value="";$("answerInput").focus();
@@ -248,12 +274,25 @@ function buzzTimeout(){
   if(!cur||cur.phase!=="buzz")return;
   finishClue("Keegi ei sumistanud. Õige vastus: "+cur.answer);
 }
-$("submitAnswer").addEventListener("click",()=>{if(!cur)return;cur.lastAnswer=$("answerInput").value.trim();judge(isCorrect(cur.lastAnswer,cur.answer,cur.alts));});
+$("submitAnswer").addEventListener("click",()=>{
+  if(!cur||cur.phase!=="answer")return;
+  cur.lastAnswer=$("answerInput").value.trim();
+  const verdict=answerMatch(cur.lastAnswer,cur.answer,cur.alts);
+  if(verdict==="close"&&!cur.closePrompted){
+    cur.closePrompted=true;sndBuzz();
+    $("feedback").textContent="Lähedal! Täpsusta vastust — see on veel liiga üldine.";
+    $("feedback").className="pop";
+    const inp=$("answerInput");inp.focus();inp.select();
+    if(!timerPaused)startTimer(20,()=>judge(false,"Aeg läbi! "));
+    return;
+  }
+  judge(verdict==="correct");
+});
 $("answerInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("submitAnswer").click();});
 $("submitWager").addEventListener("click",()=>{
   const max=Math.max(players[control].score,500);
   let w=Math.round(+$("wagerInput").value||0);w=Math.max(5,Math.min(max,w));
-  cur.wager=w;cur.phase="answer";cur.buzzed=control;
+  cur.wager=w;cur.phase="answer";cur.buzzed=control;cur.closePrompted=false;
   $("wagerArea").classList.add("hidden");
   $("clueMeta").textContent="★ KULDPANUS ★ "+cur.catName+" · panus "+w;
   $("clueText").textContent=cur.clue;
@@ -266,18 +305,21 @@ $("submitWager").addEventListener("click",()=>{
 function judge(correct,prefix=""){
   if(!cur||cur.phase!=="answer")return;
   if(cur.lastAnswer==null)cur.lastAnswer=$("answerInput").value.trim();
-  stopTimer();const i=cur.buzzed,amt=cur.wager??cur.value;
+  stopTimer();const i=cur.buzzed,amt=cur.wager??cur.value,streakBefore=stats.streak;
   stats.answered++;
   if(correct){stats.correct++;stats.streak++;stats.best=Math.max(stats.best,stats.streak);}
   else stats.streak=0;
   const yourAns=cur.lastAnswer?` Sinu vastus: „${cur.lastAnswer}“.`:"";
   const streakNote=correct&&stats.streak>=3?` 🔥 Seeria ${stats.streak}!`:"";
   $("hostRight").classList.add("hidden");$("hostWrong").classList.add("hidden");
-  if(correct){
+  if(correct){cur.overrideAvailable=false;$("overrideBtn").classList.add("hidden");
     players[i].score+=amt;control=i;sndGood();pendingScorePop={i,good:true};
     finishClue(prefix+"✓ Õige"+(players.length===1?"":" , "+players[i].name)+"! +"+amt+streakNote+" · Vastus: "+cur.answer,true);
   }else{
     players[i].score-=amt;sndBad();cur.excluded.add(i);pendingScorePop={i,good:false};
+    cur.lastJudgement={i,amt,streakBefore};
+    cur.overrideAvailable=!!cur.lastAnswer;
+    $("overrideBtn").classList.toggle("hidden",!cur.overrideAvailable);
     $("answerArea").classList.add("hidden");
     if(cur.dd||cur.excluded.size>=players.length){
       finishClue(prefix+"✗ Vale"+(players.length===1?"":", "+players[i].name)+". −"+amt+"."+yourAns+" Õige vastus: "+cur.answer,false);
@@ -293,12 +335,23 @@ function finishClue(msg,good){
   stopTimer();cur.phase="done";used.add(cur.c+"-"+cur.r);
   $("buzzArea").innerHTML="";$("answerArea").classList.add("hidden");$("wagerArea").classList.add("hidden");
   $("feedback").textContent=msg;$("feedback").className=(good?"good":(good===false?"bad":""))+" pop";
-  $("backBtn").classList.remove("hidden");$("backBtn").focus();
+  $("overrideBtn").classList.toggle("hidden",!(cur&&cur.overrideAvailable));
+  $("backBtn").classList.remove("hidden");if(!cur||!cur.overrideAvailable)$("backBtn").focus();
 }
 $("backBtn").addEventListener("click",()=>{cur=null;$("clueView").classList.add("hidden");$("game").classList.remove("hidden");renderBoard();});
 $("hostReveal").addEventListener("click",()=>{if(cur)$("feedback").textContent="Vastus: "+cur.answer;});
 $("hostRight").addEventListener("click",()=>{if(cur)cur.lastAnswer=$("answerInput").value.trim();judge(true);});
 $("hostWrong").addEventListener("click",()=>{if(cur)cur.lastAnswer=$("answerInput").value.trim();judge(false);});
+$("overrideBtn").addEventListener("click",()=>{
+  if(!cur||!cur.overrideAvailable||!cur.lastJudgement)return;
+  const {i,amt,streakBefore}=cur.lastJudgement;
+  cur.overrideAvailable=false;$("overrideBtn").classList.add("hidden");
+  players[i].score+=2*amt;control=i; // undo -amt, award +amt
+  stats.correct++;stats.streak=streakBefore+1;stats.best=Math.max(stats.best,stats.streak);
+  pendingScorePop={i,good:true};sndGood();
+  const streakNote=stats.streak>=3?" 🔥 Seeria "+stats.streak+"!":"";
+  finishClue("✓ Lugesin õigeks"+(players.length===1?"":", "+players[i].name)+"! +"+amt+" (parandatud)."+streakNote+" · Vastus: "+cur.answer,true);
+});
 document.addEventListener("keydown",e=>{
   if(cur&&cur.phase==="buzz"&&["1","2","3","4"].includes(e.key)){const i=+e.key-1;if(i<players.length)buzz(i);}
 });
