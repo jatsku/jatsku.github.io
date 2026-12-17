@@ -300,12 +300,15 @@ function renderRoom() {
     R.introDone = true;
     if (typeof window.playCategoryIntro === "function") window.playCategoryIntro(R.board.categories);
   }
-  if (room.phase === "clue" && room.clue && room.clue.text) {
-    const key = room.clue.c + "-" + room.clue.r + "-" + room.clue.text;
+  if (room.phase === "clue" && room.clue) {
+    // Flip the clue card in once per newly opened clue (and once more
+    // when a Kuldpanus clue is revealed after the wager), on host + phones.
+    const key = room.clue.c + "-" + room.clue.r + "-" + (room.clue.text || "wager");
     if (key !== R.lastClueAnimKey) {
       R.lastClueAnimKey = key;
-      const ct = document.getElementById("clueText");
-      if (ct) ct.classList.add("clue-anim");
+      const wrap = document.getElementById("clueFlipWrap");
+      if (wrap && typeof window.flipClueCard === "function")
+        window.flipClueCard(wrap, room.clue.wager != null ? "★" : room.clue.value);
     }
   }
   Object.entries(saved).forEach(([id, v]) => { const i = document.getElementById(id); if (i && v) i.value = v; });
@@ -314,7 +317,7 @@ function renderRoom() {
 }
 function clueHtml(room) {
   const clue = room.clue;
-  let h = `<div id="clueMeta">${clue.dd ? "★ KULDPANUS ★ " : ""}${escapeHtml(clue.catName)} · ${clue.wager != null ? "panus " + clue.wager : clue.value}</div>`;
+  let h = `<div id="clueFlipWrap">` + `<div id="clueMeta">${clue.dd ? "★ KULDPANUS ★ " : ""}${escapeHtml(clue.catName)} · ${clue.wager != null ? "panus " + clue.wager : clue.value}</div>`;
   if (clue.note) h += `<div id="feedback">${escapeHtml(clue.note)}</div>`;
   if (clue.phase === "wager") {
     const control = playersList(room).find(p => p.uid === room.controlUid);
@@ -325,7 +328,7 @@ function clueHtml(room) {
       h += `<p>Panus 5–${max}:</p><input id="roomWager" type="number" min="5" max="${max}" value="${Math.min(200, max)}">
             <button class="gold" id="roomWagerBtn">Panusta</button>`;
     }
-    return h;
+    return h + "</div>";
   }
   h += `<div id="clueText">${escapeHtml(clue.text || "")}</div><div id="roomTimer"></div>`;
   if (clue.phase === "buzz") {
@@ -353,7 +356,7 @@ function clueHtml(room) {
     h += `<p class="lead">Õige vastus: <b>${escapeHtml(clue.reveal || "")}</b></p>`;
     if (R.role === "host") h += `<button class="gold big" id="roomBack">Tagasi lauale</button>`;
   }
-  return h;
+  return h + "</div>";
 }
 function finalHtml(room) {
   const fin = room.final || {}, ps = playersList(room);
@@ -420,7 +423,8 @@ function bindRoomButtons() {
   on("finAnswerBtn", () => R.ref.child("final/answers/" + R.uid).set(document.getElementById("finAnswer").value));
   document.querySelectorAll("[data-pick]").forEach(el => el.addEventListener("click", () => {
     const [c, r] = el.dataset.pick.split("-").map(Number);
-    if (R.role === "host") hostOpenClue(c, r); else playerPick(c, r);
+    const open = () => { if (R.role === "host") hostOpenClue(c, r); else playerPick(c, r); };
+    if (typeof window.flipCellThen === "function") window.flipCellThen(el, open); else open();
   }));
   const ans = document.getElementById("roomAnswer");
   if (ans) { ans.focus(); ans.addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("roomAnswerBtn").click(); }); }

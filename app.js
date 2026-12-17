@@ -63,7 +63,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 
 function beep(freq,dur=0.15,type="sine"){if(!soundOn)return;try{const ctx=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)());const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.18,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+dur);}catch(e){}}
 
-// Category intro: categories reveal one by one (~2.5s, skippable).
+// Category intro: each topic gets its own 1.5s spotlight (5 topics, skippable).
 let introTimers=[],introFinish=null;
 function playCategoryIntro(categories,done){
   const finish=()=>{if(done)done();};
@@ -84,14 +84,36 @@ function playCategoryIntro(categories,done){
   };
   introFinish=end;
   [...wrap.children].forEach((el,i)=>{
-    introTimers.push(setTimeout(()=>{el.classList.add("show");beep(523+i*110,.16,"triangle");},260+i*340));
+    introTimers.push(setTimeout(()=>{
+      [...wrap.children].forEach(x=>x.classList.remove("current"));
+      el.classList.add("show","current");beep(523+i*110,.16,"triangle");
+    },300+i*1500));
   });
-  introTimers.push(setTimeout(end,260+categories.length*340+750));
+  introTimers.push(setTimeout(end,300+categories.length*1500));
 }
 window.playCategoryIntro=playCategoryIntro;
 document.addEventListener("DOMContentLoaded",()=>{
   const sk=$("introSkip");if(sk)sk.addEventListener("click",()=>{if(introFinish)introFinish();});
 });
+
+function reducedMotion(){return window.matchMedia("(prefers-reduced-motion: reduce)").matches;}
+// Flip the clicked value cell first, then open its clue. The clue panel
+// itself flips in as the card's other side (see .clue-flip-in in CSS).
+let cellFlipBusy=false;
+function flipCellThen(el,open){
+  if(cellFlipBusy)return;
+  if(!el||reducedMotion()){open();return;}
+  cellFlipBusy=true;el.classList.add("cell-flipping");beep(392,.12,"triangle");
+  setTimeout(()=>{cellFlipBusy=false;open();},380);
+}
+window.flipCellThen=flipCellThen;
+function flipClueCard(el,label){
+  if(!el||reducedMotion())return;
+  el.dataset.flipLabel=label||"";
+  el.classList.remove("clue-flip-in");void el.offsetWidth;el.classList.add("clue-flip-in");
+  setTimeout(()=>el.classList.remove("clue-flip-in"),760);
+}
+window.flipClueCard=flipClueCard;
 
 const sndBuzz=()=>beep(880,.18,"square"),sndGood=()=>{beep(660,.15);setTimeout(()=>beep(990,.25),140)},sndBad=()=>beep(180,.35,"sawtooth"),sndDD=()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.22),i*150))};
 
@@ -198,7 +220,7 @@ function renderBoard(){
     html+=used.has(key)?`<div class="cell used">·</div>`:`<div class="cell" style="--d:${(r*5+c)*28}ms" data-c="${c}" data-r="${r}">${VALUES[r]}</div>`;
   }
   $("board").innerHTML=html;
-  document.querySelectorAll(".cell[data-c]").forEach(el=>el.addEventListener("click",()=>openClue(+el.dataset.c,+el.dataset.r)));
+  document.querySelectorAll(".cell[data-c]").forEach(el=>el.addEventListener("click",()=>flipCellThen(el,()=>openClue(+el.dataset.c,+el.dataset.r))));
   pendingScorePop=null;
   if(used.size>=25)startFinal();
 }
@@ -232,7 +254,7 @@ function openClue(c,r){
   const cat=board.categories[c];const [clue,answer,alts]=cat.clues[r];
   cur={c,r,value:VALUES[r],clue,answer,alts:alts||[],catName:cat.name,phase:"buzz",buzzed:null,excluded:new Set(),wager:null,dd:dailyDoubles.has(c+"-"+r),closePrompted:false,lastJudgement:null,overrideAvailable:false};
   $("game").classList.add("hidden");$("clueView").classList.remove("hidden");
-  $("clueText").classList.remove("clue-anim");void $("clueText").offsetWidth;$("clueText").classList.add("clue-anim");
+  flipClueCard($("clueView"),cur.value);
   $("feedback").textContent="";$("feedback").className="";
   $("answerArea").classList.add("hidden");$("wagerArea").classList.add("hidden");$("backBtn").classList.add("hidden");
   $("hostRight").classList.add("hidden");$("hostWrong").classList.add("hidden");$("overrideBtn").classList.add("hidden");$("hostReveal").classList.remove("hidden");
@@ -304,7 +326,7 @@ $("submitWager").addEventListener("click",()=>{
   $("wagerArea").classList.add("hidden");
   $("clueMeta").textContent="★ KULDPANUS ★ "+cur.catName+" · panus "+w;
   $("clueText").textContent=cur.clue;
-  $("clueText").classList.remove("clue-anim");void $("clueText").offsetWidth;$("clueText").classList.add("clue-anim");
+  flipClueCard($("clueView"),"★");
   $("answeringWho").textContent=players[control].name+" vastab:";
   $("answerArea").classList.remove("hidden");$("answerInput").value="";$("answerInput").focus();
   $("hostRight").classList.remove("hidden");$("hostWrong").classList.remove("hidden");
