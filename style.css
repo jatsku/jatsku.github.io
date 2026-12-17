@@ -83,3 +83,11 @@ footer{text-align:center;opacity:.65;padding:16px;font-size:14px}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   .cell:hover,.cell:active,button:active{transform:none}
 }
+
+#progressWrap{height:10px;background:#081a55;border:1px solid #2c4fc4;border-radius:6px;overflow:hidden;max-width:760px;margin:8px auto 2px}
+#progressFill{height:100%;width:0;background:linear-gradient(90deg,#2fbf71,#ffd94d);transition:width .45s ease}
+#soloStats{text-align:center;font-size:18px;font-weight:700;color:#cfe0ff;margin:4px 0 10px}
+#soloStats b{color:#ffd94d}
+#clueText.paused{filter:blur(14px);user-select:none}
+.grade{font-size:clamp(24px,4.5vw,38px);font-weight:900;color:#ffd94d;margin:14px 0}
+.summary{font-size:19px;line-height:1.6}

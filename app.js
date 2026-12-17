@@ -1,9 +1,10 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const VALUES=[100,200,300,400,500];
-let players=[],control=0,board=null,used=new Set(),dailyDoubles=new Set(),soundOn=true;
+let players=[],control=0,board=null,boardIdx=-1,used=new Set(),dailyDoubles=new Set(),soundOn=true;
+let stats={answered:0,correct:0,streak:0,best:0},finalCounted=false;
 let cur=null; // {cat,row,value,clue,answer,alts,phase,buzzed,excluded:Set,wager}
-let timerId=null,timerEnd=0,timerTotal=0,pendingScorePop=null;
+let timerId=null,timerEnd=0,timerTotal=0,pendingScorePop=null,timerCb=null,timerPaused=false,timerRemaining=0;
 
 function beep(freq,dur=0.15,type="sine"){if(!soundOn)return;try{const ctx=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)());const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.18,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+dur);}catch(e){}}
 
@@ -59,26 +60,49 @@ function renderNames(){const n=+$("playerCount").value;$("nameFields").innerHTML
 $("playerCount").addEventListener("change",renderNames);renderNames();
 BOARDS.forEach((b,i)=>{const o=document.createElement("option");o.value=i;o.textContent="Laud "+(i+1)+" — "+b.categories.map(c=>c.name).join(", ");$("boardSelect").appendChild(o);});
 
-$("startBtn").addEventListener("click",()=>{
-  const n=+$("playerCount").value;
-  players=Array.from({length:n},(_,i)=>({name:($("name"+i).value.trim()||"Mängija "+(i+1)),score:0}));
-  let bi=+$("boardSelect").value;if(bi<0)bi=Math.floor(Math.random()*BOARDS.length);
-  board=BOARDS[bi];used=new Set();control=0;
+function startGame(names,bi){
+  players=names.map((name,i)=>({name:name||"Mängija "+(i+1),score:0}));
+  if(bi===-2){ // new random board, different from current
+    do{bi=Math.floor(Math.random()*BOARDS.length);}while(BOARDS.length>1&&bi===boardIdx);
+  }else if(bi<0)bi=Math.floor(Math.random()*BOARDS.length);
+  boardIdx=bi;board=BOARDS[bi];used=new Set();control=0;
+  stats={answered:0,correct:0,streak:0,best:0};finalCounted=false;
   dailyDoubles=new Set();while(dailyDoubles.size<2)dailyDoubles.add(Math.floor(Math.random()*5)+"-"+Math.floor(Math.random()*5));
   $("setup").classList.add("hidden");$("finalView").classList.add("hidden");$("clueView").classList.add("hidden");$("game").classList.remove("hidden");
   renderBoard();playCategoryIntro(board.categories);
+}
+$("startBtn").addEventListener("click",()=>{
+  const n=+$("playerCount").value;
+  const names=Array.from({length:n},(_,i)=>$("name"+i).value.trim()||"Mängija "+(i+1));
+  startGame(names,+$("boardSelect").value);
+});
+$("soloBtn").addEventListener("click",()=>{
+  const nameEl=$("name0");
+  const name=(nameEl&&nameEl.value.trim())||"Sander";
+  $("playerCount").value="1";renderNames();$("name0").value=name;
+  startGame([name],+$("boardSelect").value);
 });
 $("newBtn").addEventListener("click",()=>{stopTimer();if(introFinish)introFinish();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");const rv=$("roomView");if(rv)rv.classList.add("hidden");$("setup").classList.remove("hidden");});
 $("soundBtn").addEventListener("click",e=>{soundOn=!soundOn;e.target.textContent=soundOn?"🔊":"🔇";});
 $("tvBtn").addEventListener("click",()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();});
 
 function renderScores(){
-  $("scores").innerHTML=players.map((p,i)=>`<div class="score ${i===control?"control":""} ${pendingScorePop&&pendingScorePop.i===i?(pendingScorePop.good?"pop-good":"pop-bad"):""}"><div class="nm">${escapeHtml(p.name)}${i===control?" ⭐":""}</div><div class="pts">${p.score}</div><div class="key">sumisti: klahv ${i+1}</div></div>`).join("");
+  $("scores").innerHTML=players.map((p,i)=>`<div class="score ${i===control?"control":""} ${pendingScorePop&&pendingScorePop.i===i?(pendingScorePop.good?"pop-good":"pop-bad"):""}"><div class="nm">${escapeHtml(p.name)}${i===control?" ⭐":""}</div><div class="pts">${p.score}</div><div class="key">${players.length===1?"üksikmäng":"sumisti: klahv "+(i+1)}</div></div>`).join("");
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&#39;"}[c]));}
 function renderBoard(){
   renderScores();
-  $("status").textContent=players[control].name+" valib ruudu. Alles: "+(25-used.size)+" ruutu.";
+  const left=25-used.size;
+  $("progressFill").style.width=(used.size/25*100)+"%";
+  if(players.length===1){
+    $("status").textContent="Vali ruut. Mängitud "+used.size+"/25 · alles "+left+" ruutu.";
+    const acc=stats.answered?Math.round(stats.correct/stats.answered*100)+"%":"—";
+    const ss=$("soloStats");ss.classList.remove("hidden");
+    ss.innerHTML=`🎯 Õiged <b>${stats.correct}/${stats.answered}</b> (${acc}) · 🔥 Seeria <b>${stats.streak}</b> (parim ${stats.best}) · Skoor <b>${players[0].score}</b>`;
+  }else{
+    $("soloStats").classList.add("hidden");
+    $("status").textContent=players[control].name+" valib ruudu. Alles: "+left+" ruutu.";
+  }
   let html=board.categories.map(c=>`<div class="cat">${c.name}</div>`).join("");
   for(let r=0;r<5;r++)for(let c=0;c<5;c++){
     const key=c+"-"+r;
@@ -91,10 +115,28 @@ function renderBoard(){
 }
 
 // ---------- timer ----------
-function startTimer(sec,onTimeout){stopTimer();timerTotal=sec*1000;timerEnd=Date.now()+timerTotal;
-  timerId=setInterval(()=>{const left=timerEnd-Date.now();$("timerFill").style.width=Math.max(0,left/timerTotal*100)+"%";
-    if(left<=0){stopTimer();onTimeout();}},100);}
-function stopTimer(){if(timerId)clearInterval(timerId);timerId=null;$("timerFill").style.width="100%";}
+function timerTick(){const left=timerEnd-Date.now();$("timerFill").style.width=Math.max(0,left/timerTotal*100)+"%";
+  if(left<=0){const cb=timerCb;stopTimer();if(cb)cb();}}
+function startTimer(sec,onTimeout){stopTimer();timerTotal=sec*1000;timerEnd=Date.now()+timerTotal;timerCb=onTimeout;
+  timerId=setInterval(timerTick,100);}
+function stopTimer(){if(timerId)clearInterval(timerId);timerId=null;timerCb=null;timerPaused=false;
+  const pb=$("pauseBtn");if(pb)pb.textContent="⏸ Paus";
+  const ct=$("clueText");if(ct)ct.classList.remove("paused");
+  $("timerFill").style.width="100%";}
+$("pauseBtn").addEventListener("click",()=>{
+  if(timerPaused){
+    timerPaused=false;timerEnd=Date.now()+timerRemaining;
+    timerId=setInterval(timerTick,100);
+    $("pauseBtn").textContent="⏸ Paus";$("clueText").classList.remove("paused");
+    const inp=$("answerInput");if(!$("answerArea").classList.contains("hidden"))inp.focus();
+  }else if(timerId){
+    timerRemaining=Math.max(0,timerEnd-Date.now());
+    clearInterval(timerId);timerId=null;timerPaused=true;
+    $("pauseBtn").textContent="▶ Jätka";$("clueText").classList.add("paused");
+    $("feedback").textContent="⏸ Paus — vihje peidetud, taimer seisab.";
+    $("feedback").className="";
+  }
+});
 
 // ---------- clue flow ----------
 function openClue(c,r){
@@ -118,8 +160,17 @@ function openClue(c,r){
   }else{
     $("clueMeta").textContent=cat.name+" · "+cur.value;
     $("clueText").textContent=clue;
-    renderBuzz();
-    startTimer(20,buzzTimeout);
+    if(players.length===1){
+      // solo referee mode: no buzzing against yourself, answer straight away
+      cur.phase="answer";cur.buzzed=0;$("buzzArea").innerHTML="";
+      $("answeringWho").textContent="Sinu vastus ("+cur.value+" punkti):";
+      $("answerArea").classList.remove("hidden");$("answerInput").value="";$("answerInput").focus();
+      $("hostRight").classList.remove("hidden");$("hostWrong").classList.remove("hidden");
+      startTimer(36,()=>judge(false,"Aeg läbi! "));
+    }else{
+      renderBuzz();
+      startTimer(20,buzzTimeout);
+    }
   }
 }
 function renderBuzz(){
@@ -142,7 +193,7 @@ function buzzTimeout(){
   if(!cur||cur.phase!=="buzz")return;
   finishClue("Keegi ei sumistanud. Õige vastus: "+cur.answer);
 }
-$("submitAnswer").addEventListener("click",()=>judge(isCorrect($("answerInput").value,cur.answer,cur.alts)));
+$("submitAnswer").addEventListener("click",()=>{if(!cur)return;cur.lastAnswer=$("answerInput").value.trim();judge(isCorrect(cur.lastAnswer,cur.answer,cur.alts));});
 $("answerInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("submitAnswer").click();});
 $("submitWager").addEventListener("click",()=>{
   const max=Math.max(players[control].score,500);
@@ -159,19 +210,25 @@ $("submitWager").addEventListener("click",()=>{
 });
 function judge(correct,prefix=""){
   if(!cur||cur.phase!=="answer")return;
+  if(cur.lastAnswer==null)cur.lastAnswer=$("answerInput").value.trim();
   stopTimer();const i=cur.buzzed,amt=cur.wager??cur.value;
+  stats.answered++;
+  if(correct){stats.correct++;stats.streak++;stats.best=Math.max(stats.best,stats.streak);}
+  else stats.streak=0;
+  const yourAns=cur.lastAnswer?` Sinu vastus: „${cur.lastAnswer}“.`:"";
+  const streakNote=correct&&stats.streak>=3?` 🔥 Seeria ${stats.streak}!`:"";
   $("hostRight").classList.add("hidden");$("hostWrong").classList.add("hidden");
   if(correct){
     players[i].score+=amt;control=i;sndGood();pendingScorePop={i,good:true};
-    finishClue(prefix+"✓ Õige, "+players[i].name+"! +"+amt+" · Vastus: "+cur.answer,true);
+    finishClue(prefix+"✓ Õige"+(players.length===1?"":" , "+players[i].name)+"! +"+amt+streakNote+" · Vastus: "+cur.answer,true);
   }else{
     players[i].score-=amt;sndBad();cur.excluded.add(i);pendingScorePop={i,good:false};
     $("answerArea").classList.add("hidden");
     if(cur.dd||cur.excluded.size>=players.length){
-      finishClue(prefix+"✗ Vale, "+players[i].name+". −"+amt+" · Õige vastus: "+cur.answer,false);
+      finishClue(prefix+"✗ Vale"+(players.length===1?"":", "+players[i].name)+". −"+amt+"."+yourAns+" Õige vastus: "+cur.answer,false);
     }else{
       cur.phase="buzz";cur.buzzed=null;
-      $("feedback").textContent=prefix+"✗ Vale, "+players[i].name+" (−"+amt+"). Teised, sumistage!";
+      $("feedback").textContent=prefix+"✗ Vale, "+players[i].name+" (−"+amt+")."+yourAns+" Teised, sumistage!";
       $("feedback").className="bad pop";
       renderBuzz();startTimer(12,buzzTimeout);
     }
@@ -185,8 +242,8 @@ function finishClue(msg,good){
 }
 $("backBtn").addEventListener("click",()=>{cur=null;$("clueView").classList.add("hidden");$("game").classList.remove("hidden");renderBoard();});
 $("hostReveal").addEventListener("click",()=>{if(cur)$("feedback").textContent="Vastus: "+cur.answer;});
-$("hostRight").addEventListener("click",()=>judge(true));
-$("hostWrong").addEventListener("click",()=>judge(false));
+$("hostRight").addEventListener("click",()=>{if(cur)cur.lastAnswer=$("answerInput").value.trim();judge(true);});
+$("hostWrong").addEventListener("click",()=>{if(cur)cur.lastAnswer=$("answerInput").value.trim();judge(false);});
 document.addEventListener("keydown",e=>{
   if(cur&&cur.phase==="buzz"&&["1","2","3","4"].includes(e.key)){const i=+e.key-1;if(i<players.length)buzz(i);}
 });
@@ -223,17 +280,44 @@ function renderFinalAnswer(){
   $("faBtn").addEventListener("click",go);
   $("fa").addEventListener("keydown",e=>{if(e.key==="Enter")go();});
 }
+function soloGrade(acc,score){
+  if(acc>=80&&score>0)return "🏆 MuldVillaku meister!";
+  if(acc>=60)return "⭐ Tugev mäng!";
+  if(acc>=40)return "👍 Hea algus!";
+  return "🌱 Harjutamine teeb meistriks!";
+}
 function renderFinalResults(){
   const f=board.final;
   let rows=players.map((p,i)=>{
     const ok=isCorrect(finalState.answers[i],f.answer,f.alts||[]);
-    p.score+=ok?finalState.wagers[i]:-finalState.wagers[i];
+    if(!finalCounted){
+      p.score+=ok?finalState.wagers[i]:-finalState.wagers[i];
+      if(players.length===1){stats.answered++;if(ok){stats.correct++;stats.streak++;stats.best=Math.max(stats.best,stats.streak);}else stats.streak=0;}
+    }
     return `<div class="finalrow">${ok?"✓":"✗"} <b>${escapeHtml(p.name)}</b>: „${escapeHtml(finalState.answers[i]||"—")}“ · panus ${finalState.wagers[i]} · skoor <b>${p.score}</b></div>`;
   }).join("");
+  finalCounted=true;
   const best=Math.max(...players.map(p=>p.score));
   const winners=players.filter(p=>p.score===best).map(p=>p.name).join(" ja ");
   sndDD();
+  let summary="";
+  if(players.length===1){
+    const acc=stats.answered?Math.round(stats.correct/stats.answered*100):0;
+    summary=`<p class="grade">${soloGrade(acc,players[0].score)}</p>
+      <p class="summary">🎯 Õiged <b>${stats.correct}/${stats.answered}</b> (${acc}%) · 🔥 Parim seeria <b>${stats.best}</b><br>
+      Lõppskoor <b>${players[0].score}</b> punkti · mängitud ruute ${used.size}/25</p>`;
+  }else{
+    summary=`<p class="winner">🏆 Võitja: ${escapeHtml(winners)} (${best} punkti)</p>`;
+  }
   $("finalBody").innerHTML=`<p>Vihje: ${f.clue}</p><p>Õige vastus: <b>${f.answer}</b></p>${rows}
-    <p class="winner">🏆 Võitja: ${escapeHtml(winners)} (${best} punkti)</p>
-    <button class="gold big" onclick="document.getElementById('newBtn').click()">Mängi uuesti</button>`;
+    ${summary}
+    <div class="row center">
+      <button class="gold big" id="againRandom">🎲 Uus juhuslik laud</button>
+      <button class="gold" id="againSame">🔁 Sama laud uuesti</button>
+      <button id="againSetup">↺ Algusesse</button>
+    </div>`;
+  const names=players.map(p=>p.name);
+  $("againRandom").addEventListener("click",()=>startGame(names,-2));
+  $("againSame").addEventListener("click",()=>startGame(names,boardIdx));
+  $("againSetup").addEventListener("click",()=>$("newBtn").click());
 }

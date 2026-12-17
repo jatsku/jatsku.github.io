@@ -26,13 +26,15 @@
 <main>
   <section id="setup" class="panel">
     <h1>MuldVillak</h1>
-    <p class="lead">Eestikeelne viktoriinilaud 1–4 mängijale samal seadmel. Vali ruut, vajuta sumisti, vasta — küsimuse vormis pole vaja.</p>
+    <p class="lead">Eestikeelne viktoriinilaud 1–4 mängijale samal seadmel. Mäng on kohtunik: vali ruut, vasta, punktid ja seeria loetakse automaatselt. Küsimuse vormis pole vaja.</p>
+    <button id="soloBtn" class="big gold">🎯 Üksikmäng — sina vs laud</button>
+    <p class="dim">Üksikmängus sumistamist pole: valid ruudu ja vastad kohe (36 s). Laud on vaikimisi juhuslik.</p>
     <label>Mängijate arv
       <select id="playerCount"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
     </label>
     <div id="nameFields"></div>
     <label>Laud
-      <select id="boardSelect"><option value="-1">Juhuslik laud</option></select>
+      <select id="boardSelect"><option value="-1">🎲 Juhuslik laud (iga kord uus)</option></select>
     </label>
     <button id="startBtn" class="big gold">Alusta mängu</button>
     <hr class="sep">
@@ -46,13 +48,15 @@
     </div>
     <div id="roomMsg"></div>
     <details><summary>Kuidas mängida?</summary>
-      <p>Kontrolliv mängija valib kategooria ja summa. Kõik võivad sumistada (klahvid 1–4 või nupud). Õige vastus annab punktid ja valikuõiguse, vale vastus võtab punktid maha ja teised saavad uuesti sumistada. Kahes ruudus peitub <b>Kuldpanus</b> — valija panustab salaja. Vastamiseks on aega 36 sekundit (Kuldpanusel 45 sekundit, telefonimängus 45/60 sekundit). Lõpus on <b>Viimane küsimus</b> panustega.</p>
+      <p>Kontrolliv mängija valib kategooria ja summa. Kõik võivad sumistada (klahvid 1–4 või nupud). Õige vastus annab punktid ja valikuõiguse, vale vastus võtab punktid maha ja teised saavad uuesti sumistada. Kahes ruudus peitub <b>Kuldpanus</b> — valija panustab salaja. Vastamiseks on aega 36 sekundit (Kuldpanusel 45 sekundit, telefonimängus 45/60 sekundit). Lõpus on <b>Viimane küsimus</b> panustega. Üksikmängus näed edenemist, õigsust ja seeriat ning lõpus kokkuvõtet hindega. Pausinupp peatab taimeri ja peidab vihje.</p>
     </details>
   </section>
 
   <section id="game" class="hidden">
     <div id="scores"></div>
+    <div id="progressWrap"><div id="progressFill"></div></div>
     <div id="status"></div>
+    <div id="soloStats" class="hidden"></div>
     <div id="board"></div>
     <div class="row center">
       <button id="finalBtn" class="gold">Viimase küsimuse juurde →</button>
@@ -76,6 +80,7 @@
     </div>
     <div id="feedback"></div>
     <div class="row center hostrow">
+      <button id="pauseBtn">⏸ Paus</button>
       <button id="hostReveal">👁 Näita vastust (juht)</button>
       <button id="hostRight" class="hidden">✓ Õigeks</button>
       <button id="hostWrong" class="hidden">✗ Valeks</button>
