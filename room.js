@@ -168,7 +168,7 @@ function hostTick() {
     R.answer = cat.clues[clue.r][1]; R.alts = cat.clues[clue.r][2] || [];
     R.ref.child("clue").update({ text: cat.clues[clue.r][0], phase: "answer",
       buzz: { uid: room.controlUid, name: (room.players[room.controlUid] || {}).name || "", at: now },
-      answerDeadline: now + 20000 });
+      answerDeadline: now + 60000 });
     return;
   }
   if (clue.phase === "buzz" && clue.buzz && clue.excluded && clue.excluded[clue.buzz.uid]) {
@@ -176,7 +176,7 @@ function hostTick() {
   }
   if (clue.phase === "buzz" && clue.buzz && !clue.answerDeadline) {
     if (typeof sndBuzz === "function") sndBuzz();
-    R.ref.child("clue").update({ phase: "answer", answerDeadline: now + 15000 });
+    R.ref.child("clue").update({ phase: "answer", answerDeadline: now + 45000 });
     return;
   }
   if (clue.phase === "buzz" && now > (clue.armedAt || 0) + 20000) hostReveal("Keegi ei sumistanud.");

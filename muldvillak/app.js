@@ -103,7 +103,7 @@ function buzz(i){
   $("answeringWho").textContent=players[i].name+" vastab ("+(cur.wager??cur.value)+" punkti):";
   $("answerArea").classList.remove("hidden");$("answerInput").value="";$("answerInput").focus();
   $("hostRight").classList.remove("hidden");$("hostWrong").classList.remove("hidden");
-  startTimer(12,()=>judge(false,"Aeg läbi! "));
+  startTimer(36,()=>judge(false,"Aeg läbi! "));
 }
 function buzzTimeout(){
   if(!cur||cur.phase!=="buzz")return;
@@ -121,7 +121,7 @@ $("submitWager").addEventListener("click",()=>{
   $("answeringWho").textContent=players[control].name+" vastab:";
   $("answerArea").classList.remove("hidden");$("answerInput").value="";$("answerInput").focus();
   $("hostRight").classList.remove("hidden");$("hostWrong").classList.remove("hidden");
-  startTimer(15,()=>judge(false,"Aeg läbi! "));
+  startTimer(45,()=>judge(false,"Aeg läbi! "));
 });
 function judge(correct,prefix=""){
   if(!cur||cur.phase!=="answer")return;
