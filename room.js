@@ -264,8 +264,8 @@ function boardHtml(room, clickable) {
   let html = R.board.categories.map(c => `<div class="cat">${c.name}</div>`).join("");
   for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
     const used = room.used && room.used[c + "-" + r];
-    html += used ? `<div class="cell used">·</div>`
-      : `<div class="cell" style="--d:${(r*5+c)*28}ms" ${clickable ? `data-pick="${c}-${r}"` : ""}>${VALUES[r]}</div>`;
+    html += used ? `<div class="cell used" data-cell="${c}-${r}">·</div>`
+      : `<div class="cell" style="--d:${(r*5+c)*28}ms" data-cell="${c}-${r}" ${clickable ? `data-pick="${c}-${r}"` : ""}>${VALUES[r]}</div>`;
   }
   return '<div id="board">' + html + "</div>";
 }
@@ -293,7 +293,18 @@ function renderRoom() {
   } else if (room.phase && room.phase.startsWith("final")) {
     h += scoresHtml(room) + finalHtml(room);
   }
+  // Capture zoom geometry before the board/clue DOM is replaced, so
+  // every client (not just the clicker) gets the expand/shrink effect.
+  if (room.phase === "clue" && room.clue && R.lastPhase === "board" &&
+      typeof window.captureClueZoomSource === "function")
+    window.captureClueZoomSource(room.clue.c, room.clue.r, room.clue.value);
+  if (room.phase === "board" && R.lastPhase === "clue" && R.lastClueCell &&
+      typeof window.prepareZoomReturn === "function")
+    window.prepareZoomReturn(document.getElementById("clueZoomWrap"),
+      R.lastClueCell.c, R.lastClueCell.r, "·");
   el.innerHTML = h;
+  if (room.phase === "board" && typeof window.finishZoomReturn === "function")
+    window.finishZoomReturn();
   if (typeof window.setWakeLockWanted === "function")
     window.setWakeLockWanted(room.phase !== "finalDone");
   if (room.phase === "board" && !R.introDone) {
@@ -301,23 +312,25 @@ function renderRoom() {
     if (typeof window.playCategoryIntro === "function") window.playCategoryIntro(R.board.categories);
   }
   if (room.phase === "clue" && room.clue) {
-    // Flip the clue card in once per newly opened clue (and once more
+    // Zoom-expand the clue in once per newly opened clue (and once more
     // when a Kuldpanus clue is revealed after the wager), on host + phones.
+    R.lastClueCell = { c: room.clue.c, r: room.clue.r };
     const key = room.clue.c + "-" + room.clue.r + "-" + (room.clue.text || "wager");
     if (key !== R.lastClueAnimKey) {
       R.lastClueAnimKey = key;
-      const wrap = document.getElementById("clueFlipWrap");
-      if (wrap && typeof window.flipClueCard === "function")
-        window.flipClueCard(wrap, room.clue.wager != null ? "★" : room.clue.value);
+      const wrap = document.getElementById("clueZoomWrap");
+      if (wrap && typeof window.zoomClueIn === "function")
+        window.zoomClueIn(wrap, room.clue.wager != null ? "★" : room.clue.value);
     }
   }
+  R.lastPhase = room.phase;
   Object.entries(saved).forEach(([id, v]) => { const i = document.getElementById(id); if (i && v) i.value = v; });
   bindRoomButtons();
   if (focusedId) { const i = document.getElementById(focusedId); if (i) i.focus(); }
 }
 function clueHtml(room) {
   const clue = room.clue;
-  let h = `<div id="clueFlipWrap">` + `<div id="clueMeta">${clue.dd ? "★ KULDPANUS ★ " : ""}${escapeHtml(clue.catName)} · ${clue.wager != null ? "panus " + clue.wager : clue.value}</div>`;
+  let h = `<div id="clueZoomWrap">` + `<div id="clueMeta">${clue.dd ? "★ KULDPANUS ★ " : ""}${escapeHtml(clue.catName)} · ${clue.wager != null ? "panus " + clue.wager : clue.value}</div>`;
   if (clue.note) h += `<div id="feedback">${escapeHtml(clue.note)}</div>`;
   if (clue.phase === "wager") {
     const control = playersList(room).find(p => p.uid === room.controlUid);
@@ -430,7 +443,7 @@ function bindRoomButtons() {
   document.querySelectorAll("[data-pick]").forEach(el => el.addEventListener("click", () => {
     const [c, r] = el.dataset.pick.split("-").map(Number);
     const open = () => { if (R.role === "host") hostOpenClue(c, r); else playerPick(c, r); };
-    if (typeof window.flipCellThen === "function") window.flipCellThen(el, open); else open();
+    if (typeof window.zoomCellThen === "function") window.zoomCellThen(el, open); else open();
   }));
   // Enter submits like tapping the button: clue answer, Kuldpanus wager,
   // final wager and final answer on the player's phone.

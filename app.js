@@ -111,23 +111,102 @@ document.addEventListener("DOMContentLoaded",()=>{
 });
 
 function reducedMotion(){return window.matchMedia("(prefers-reduced-motion: reduce)").matches;}
-// Flip the clicked value cell first, then open its clue. The clue panel
-// itself flips in as the card's other side (see .clue-flip-in in CSS).
-let cellFlipBusy=false;
-function flipCellThen(el,open){
-  if(cellFlipBusy)return;
-  if(!el||reducedMotion()){open();return;}
-  cellFlipBusy=true;el.classList.add("cell-flipping");beep(392,.12,"triangle");
-  setTimeout(()=>{cellFlipBusy=false;open();},380);
+// JeopardyLabs-style question transition: the chosen value cell smoothly
+// expands (FLIP zoom) into the full clue panel, and shrinks back to its
+// board cell afterwards. A fixed overlay carries the cell's look/label
+// while the real clue fades in underneath; no 3D flip. Reduced motion
+// gets a plain fade instead.
+let pendingClueZoom=null,pendingZoomReturn=null,zoomClickBusy=false;
+function plainRect(el){
+  if(!el)return null;
+  const r=el.getBoundingClientRect();
+  if(!r.width||!r.height)return null;
+  return {left:r.left,top:r.top,width:r.width,height:r.height};
 }
-window.flipCellThen=flipCellThen;
-function flipClueCard(el,label){
-  if(!el||reducedMotion())return;
-  el.dataset.flipLabel=label||"";
-  el.classList.remove("clue-flip-in");void el.offsetWidth;el.classList.add("clue-flip-in");
-  setTimeout(()=>el.classList.remove("clue-flip-in"),760);
+function findBoardCell(c,r){
+  return document.querySelector(`[data-cell="${c}-${r}"]`)||
+    document.querySelector(`.cell[data-c="${c}"][data-r="${r}"]`)||
+    document.querySelector(`[data-pick="${c}-${r}"]`);
 }
-window.flipClueCard=flipClueCard;
+function captureClueZoomSource(c,r,label){
+  const cell=findBoardCell(c,r),rect=plainRect(cell);
+  if(rect)pendingClueZoom={rect,label:label==null?(cell.textContent||"").trim():String(label),at:Date.now()};
+  return !!rect;
+}
+window.captureClueZoomSource=captureClueZoomSource;
+function zoomCellThen(el,open){
+  if(zoomClickBusy)return;
+  if(el){
+    const rect=plainRect(el);
+    if(rect)pendingClueZoom={rect,label:(el.textContent||"").trim(),at:Date.now()};
+    if(!reducedMotion())beep(392,.12,"triangle");
+  }
+  zoomClickBusy=true;setTimeout(()=>{zoomClickBusy=false;},300);
+  open();
+}
+window.zoomCellThen=zoomCellThen;
+function makeZoomOverlay(rect,label){
+  const o=document.createElement("div");
+  o.className="clue-zoom-overlay";o.textContent=label||"";
+  o.style.left=rect.left+"px";o.style.top=rect.top+"px";
+  o.style.width=rect.width+"px";o.style.height=rect.height+"px";
+  o.style.fontSize=Math.max(22,Math.min(84,rect.height*.42))+"px";
+  document.body.appendChild(o);return o;
+}
+function runZoomOverlay(from,to,label,reverse){
+  const overlay=makeZoomOverlay(to,label);
+  const dx=from.left-to.left,dy=from.top-to.top;
+  const sx=Math.max(.02,from.width/to.width),sy=Math.max(.02,from.height/to.height);
+  const start=`translate(${dx}px,${dy}px) scale(${sx},${sy})`;
+  const anim=overlay.animate([
+    {transform:start,opacity:1},
+    {transform:"translate(0,0) scale(1,1)",opacity:1,offset:reverse?.82:.72},
+    {transform:"translate(0,0) scale(1,1)",opacity:0}
+  ],{duration:reverse?520:620,easing:"cubic-bezier(.22,.9,.24,1)",fill:"both"});
+  const done=()=>overlay.remove();
+  if(anim&&anim.finished)anim.finished.then(done).catch(done);
+  setTimeout(done,reverse?650:760);
+}
+function fadeClueIn(el){
+  el.classList.remove("clue-fade-in");void el.offsetWidth;el.classList.add("clue-fade-in");
+  setTimeout(()=>el.classList.remove("clue-fade-in"),520);
+}
+function zoomClueIn(el,label){
+  if(!el)return;
+  const to=plainRect(el);
+  if(reducedMotion()||!to){fadeClueIn(el);pendingClueZoom=null;return;}
+  let from=null,text=label==null?"":String(label);
+  if(pendingClueZoom&&Date.now()-pendingClueZoom.at<10000){
+    from=pendingClueZoom.rect;if(!text)text=pendingClueZoom.label;
+  }
+  pendingClueZoom=null;
+  if(!from){ // joined mid-clue / wager reveal: gentle expand from centre
+    const w=to.width*.42,h=to.height*.42;
+    from={left:to.left+(to.width-w)/2,top:to.top+(to.height-h)/2,width:w,height:h};
+  }
+  runZoomOverlay(from,to,text,false);
+  if(el.animate)el.animate(
+    [{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],
+    {duration:420,delay:190,easing:"ease-out",fill:"backwards"});
+}
+window.zoomClueIn=zoomClueIn;
+function prepareZoomReturn(el,c,r,label){
+  const rect=plainRect(el);
+  pendingZoomReturn=rect?{rect,c,r,label:label==null?"·":String(label),at:Date.now()}:null;
+}
+window.prepareZoomReturn=prepareZoomReturn;
+function finishZoomReturn(){
+  const pending=pendingZoomReturn;pendingZoomReturn=null;
+  if(!pending||reducedMotion()||Date.now()-pending.at>10000)return;
+  const target=plainRect(findBoardCell(pending.c,pending.r));
+  if(target)runZoomOverlay(pending.rect,target,pending.label,true);
+}
+window.finishZoomReturn=finishZoomReturn;
+function zoomBackToBoard(c,r,showBoard){
+  prepareZoomReturn($("clueView"),c,r,"·");
+  showBoard();
+  finishZoomReturn();
+}
 
 const sndBuzz=()=>beep(880,.18,"square"),sndGood=()=>{beep(660,.15);setTimeout(()=>beep(990,.25),140)},sndBad=()=>beep(180,.35,"sawtooth"),sndDD=()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.22),i*150))};
 
@@ -231,10 +310,10 @@ function renderBoard(){
   let html=board.categories.map(c=>`<div class="cat">${c.name}</div>`).join("");
   for(let r=0;r<5;r++)for(let c=0;c<5;c++){
     const key=c+"-"+r;
-    html+=used.has(key)?`<div class="cell used">·</div>`:`<div class="cell" style="--d:${(r*5+c)*28}ms" data-c="${c}" data-r="${r}">${VALUES[r]}</div>`;
+    html+=used.has(key)?`<div class="cell used" data-cell="${key}">·</div>`:`<div class="cell" style="--d:${(r*5+c)*28}ms" data-cell="${key}" data-c="${c}" data-r="${r}">${VALUES[r]}</div>`;
   }
   $("board").innerHTML=html;
-  document.querySelectorAll(".cell[data-c]").forEach(el=>el.addEventListener("click",()=>flipCellThen(el,()=>openClue(+el.dataset.c,+el.dataset.r))));
+  document.querySelectorAll(".cell[data-c]").forEach(el=>el.addEventListener("click",()=>zoomCellThen(el,()=>openClue(+el.dataset.c,+el.dataset.r))));
   pendingScorePop=null;
   if(used.size>=25)startFinal();
 }
@@ -268,7 +347,7 @@ function openClue(c,r){
   const cat=board.categories[c];const [clue,answer,alts]=cat.clues[r];
   cur={c,r,value:VALUES[r],clue,answer,alts:alts||[],catName:cat.name,phase:"buzz",buzzed:null,excluded:new Set(),wager:null,dd:dailyDoubles.has(c+"-"+r),closePrompted:false,lastJudgement:null,overrideAvailable:false};
   $("game").classList.add("hidden");$("clueView").classList.remove("hidden");
-  flipClueCard($("clueView"),cur.value);
+  zoomClueIn($("clueView"),cur.value);
   $("feedback").textContent="";$("feedback").className="";
   $("answerArea").classList.add("hidden");$("wagerArea").classList.add("hidden");$("backBtn").classList.add("hidden");
   $("hostRight").classList.add("hidden");$("hostWrong").classList.add("hidden");$("overrideBtn").classList.add("hidden");$("hostReveal").classList.remove("hidden");
@@ -342,7 +421,7 @@ $("submitWager").addEventListener("click",()=>{
   $("wagerArea").classList.add("hidden");
   $("clueMeta").textContent="★ KULDPANUS ★ "+cur.catName+" · panus "+w;
   $("clueText").textContent=cur.clue;
-  flipClueCard($("clueView"),"★");
+  zoomClueIn($("clueView"),"★");
   $("answeringWho").textContent=players[control].name+" vastab:";
   $("answerArea").classList.remove("hidden");$("answerInput").value="";$("answerInput").focus();
   $("hostRight").classList.remove("hidden");$("hostWrong").classList.remove("hidden");
@@ -384,7 +463,10 @@ function finishClue(msg,good){
   $("overrideBtn").classList.toggle("hidden",!(cur&&cur.overrideAvailable));
   $("backBtn").classList.remove("hidden");if(!cur||!cur.overrideAvailable)$("backBtn").focus();
 }
-$("backBtn").addEventListener("click",()=>{cur=null;$("clueView").classList.add("hidden");$("game").classList.remove("hidden");renderBoard();});
+$("backBtn").addEventListener("click",()=>{
+  const c=cur?cur.c:0,r=cur?cur.r:0;
+  zoomBackToBoard(c,r,()=>{cur=null;$("clueView").classList.add("hidden");$("game").classList.remove("hidden");renderBoard();});
+});
 $("hostReveal").addEventListener("click",()=>{if(cur)$("feedback").textContent="Vastus: "+cur.answer;});
 $("hostRight").addEventListener("click",()=>{if(cur)cur.lastAnswer=$("answerInput").value.trim();judge(true);});
 $("hostWrong").addEventListener("click",()=>{if(cur)cur.lastAnswer=$("answerInput").value.trim();judge(false);});
