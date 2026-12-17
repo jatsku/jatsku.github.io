@@ -31,7 +31,7 @@ if (typeof module !== "undefined" && module.exports) {
 // ---------- browser code ----------
 if (typeof document !== "undefined") {
 const R = { role: null, code: null, uid: null, name: "", ref: null, room: null,
-            board: null, answer: null, alts: [], lockUntil: 0, tick: null, fbReady: null };
+            board: null, answer: null, alts: [], lockUntil: 0, tick: null, fbReady: null, introDone: false, prevScores: null, lastClueAnimKey: null };
 
 function roomMsg(msg) { const el = document.getElementById("roomMsg"); if (el) el.textContent = msg; }
 function cfgReady() {
@@ -250,17 +250,21 @@ function playerPick(c, r) {
 
 // ---------- rendering ----------
 function scoresHtml(room) {
-  return '<div id="scores">' + playersList(room).map(p =>
-    `<div class="score ${p.uid === room.controlUid ? "control" : ""}">
+  const ps = playersList(room);
+  const prev = R.prevScores;
+  const html = '<div id="scores">' + ps.map(p =>
+    `<div class="score ${p.uid === room.controlUid ? "control" : ""} ${prev && prev[p.uid] != null && p.score > prev[p.uid] ? "pop-good" : prev && prev[p.uid] != null && p.score < prev[p.uid] ? "pop-bad" : ""}">
        <div class="nm">${escapeHtml(p.name)}${p.uid === room.controlUid ? " ⭐" : ""}${p.online === false ? " (väljas)" : ""}</div>
        <div class="pts">${p.score}</div></div>`).join("") + "</div>";
+  R.prevScores = Object.fromEntries(ps.map(p => [p.uid, p.score]));
+  return html;
 }
 function boardHtml(room, clickable) {
   let html = R.board.categories.map(c => `<div class="cat">${c.name}</div>`).join("");
   for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) {
     const used = room.used && room.used[c + "-" + r];
     html += used ? `<div class="cell used">·</div>`
-      : `<div class="cell" ${clickable ? `data-pick="${c}-${r}"` : ""}>${VALUES[r]}</div>`;
+      : `<div class="cell" style="--d:${(r*5+c)*28}ms" ${clickable ? `data-pick="${c}-${r}"` : ""}>${VALUES[r]}</div>`;
   }
   return '<div id="board">' + html + "</div>";
 }
@@ -289,6 +293,18 @@ function renderRoom() {
     h += scoresHtml(room) + finalHtml(room);
   }
   el.innerHTML = h;
+  if (room.phase === "board" && !R.introDone) {
+    R.introDone = true;
+    if (typeof window.playCategoryIntro === "function") window.playCategoryIntro(R.board.categories);
+  }
+  if (room.phase === "clue" && room.clue && room.clue.text) {
+    const key = room.clue.c + "-" + room.clue.r + "-" + room.clue.text;
+    if (key !== R.lastClueAnimKey) {
+      R.lastClueAnimKey = key;
+      const ct = document.getElementById("clueText");
+      if (ct) ct.classList.add("clue-anim");
+    }
+  }
   Object.entries(saved).forEach(([id, v]) => { const i = document.getElementById(id); if (i && v) i.value = v; });
   bindRoomButtons();
   if (focusedId) { const i = document.getElementById(focusedId); if (i) i.focus(); }

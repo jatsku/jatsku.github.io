@@ -2,7 +2,8 @@
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 700px at 50% -10%,#1d3fae,#071544 60%,#040b2a);color:#fff;min-height:100vh}
 header{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;flex-wrap:wrap;gap:8px}
 .logo{font-weight:900;letter-spacing:.14em;color:#ffd94d;text-shadow:0 2px 12px #0008;font-size:clamp(18px,3vw,28px)}
-button{background:#12308f;color:#fff;border:2px solid #3d63d8;border-radius:12px;padding:10px 16px;font-size:16px;cursor:pointer;font-weight:600}
+button{background:#12308f;color:#fff;border:2px solid #3d63d8;border-radius:12px;padding:10px 16px;font-size:16px;cursor:pointer;font-weight:600;transition:transform .15s ease,background .15s ease,box-shadow .15s ease}
+button:active{transform:scale(.97)}
 button:hover{background:#1a41b8}button:disabled{opacity:.4;cursor:default}
 button.gold{background:linear-gradient(#ffe27a,#f5b921);color:#231a00;border-color:#ffe9a3}
 button.big{font-size:22px;padding:14px 34px}
@@ -23,8 +24,10 @@ details{margin-top:22px;text-align:left;max-width:640px;margin-inline:auto;line-
 #status{text-align:center;font-size:18px;margin:10px 0;min-height:26px}
 #board{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .cat{background:#081a55;border:2px solid #2c4fc4;border-radius:12px;padding:14px 6px;text-align:center;font-weight:900;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(12px,2.2vw,20px);display:flex;align-items:center;justify-content:center;min-height:64px}
-.cell{background:linear-gradient(#1740b8,#0d2a86);border:2px solid #3d63d8;border-radius:12px;padding:20px 4px;text-align:center;font-size:clamp(20px,4vw,38px);font-weight:900;color:#ffd94d;cursor:pointer}
-.cell:hover{background:linear-gradient(#1f4fd6,#12379f)}
+.cell{background:linear-gradient(#1740b8,#0d2a86);border:2px solid #3d63d8;border-radius:12px;padding:20px 4px;text-align:center;font-size:clamp(20px,4vw,38px);font-weight:900;color:#ffd94d;cursor:pointer;transition:transform .16s ease,background .16s ease,box-shadow .16s ease}
+.cell:hover{background:linear-gradient(#1f4fd6,#12379f);transform:translateY(-3px) scale(1.025);box-shadow:0 8px 20px #0007,0 0 0 2px #ffd94d55}
+.cell:active{transform:scale(.96)}
+.cell.used:hover{transform:none;box-shadow:none}
 .cell.used{background:#081a55;color:#33509e;cursor:default}
 .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.center{justify-content:center}
 #clueMeta{color:#ffd94d;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
@@ -51,3 +54,32 @@ footer{text-align:center;opacity:.65;padding:16px;font-size:14px}
 #buzzHint{margin-top:12px;font-size:19px;font-weight:700;min-height:26px}
 #roomTimer{font-size:20px;font-weight:800;color:#ffd94d;min-height:26px}
 .dim{opacity:.65;font-size:14px}
+
+/* ---- animations ---- */
+#introOverlay{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:24px;text-align:center;background:radial-gradient(1000px 650px at 50% 20%,#1d3faef2,#071544f5 65%,#040b2af8);opacity:1;transition:opacity .35s ease}
+#introOverlay.intro-out{opacity:0;pointer-events:none}
+.intro-title{color:#ffd94d;font-weight:900;letter-spacing:.16em;text-transform:uppercase;font-size:clamp(20px,4vw,34px);text-shadow:0 2px 14px #0009;animation:introTitle .5s ease both}
+#introCats{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;max-width:1050px;perspective:800px}
+.intro-cat{background:linear-gradient(#1740b8,#0a2470);border:2px solid #ffd94d;border-radius:16px;padding:22px 26px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;font-size:clamp(18px,3.4vw,32px);box-shadow:0 14px 34px #0009,0 0 22px #ffd94d33;opacity:0}
+.intro-cat.show{animation:catIn .48s cubic-bezier(.2,1.4,.4,1) both}
+#introSkip{opacity:.85}
+@keyframes introTitle{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:none}}
+@keyframes catIn{from{opacity:0;transform:translateY(34px) rotateX(72deg) scale(.88)}to{opacity:1;transform:none}}
+.board-reveal .cat{animation:cellIn .45s ease both}
+.board-reveal .cell{animation:cellIn .45s ease both;animation-delay:var(--d,0ms)}
+@keyframes cellIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}
+.clue-anim{animation:clueIn .38s ease both}
+@keyframes clueIn{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:none}}
+#feedback.pop{animation:feedbackPop .45s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes feedbackPop{0%{transform:scale(.82);opacity:0}100%{transform:scale(1);opacity:1}}
+.score.pop-good{animation:scorePop .55s cubic-bezier(.2,1.6,.4,1) both;border-color:#5eeaa0}
+.score.pop-bad{animation:scoreShake .45s ease both;border-color:#ff8f8f}
+@keyframes scorePop{0%{transform:scale(1)}45%{transform:scale(1.14)}100%{transform:scale(1)}}
+@keyframes scoreShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}55%{transform:translateX(5px)}80%{transform:translateX(-3px)}}
+.buzz:not(.locked){animation:buzzPulse 1.1s ease-in-out infinite}
+.bigbuzz.armed{animation:buzzPulse .85s ease-in-out infinite}
+@keyframes buzzPulse{0%,100%{transform:scale(1);box-shadow:0 0 18px #2fbf7166}50%{transform:scale(1.045);box-shadow:0 0 38px #2fbf71aa}}
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  .cell:hover,.cell:active,button:active{transform:none}
+}

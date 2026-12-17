@@ -3,9 +3,40 @@ const $=id=>document.getElementById(id);
 const VALUES=[100,200,300,400,500];
 let players=[],control=0,board=null,used=new Set(),dailyDoubles=new Set(),soundOn=true;
 let cur=null; // {cat,row,value,clue,answer,alts,phase,buzzed,excluded:Set,wager}
-let timerId=null,timerEnd=0,timerTotal=0;
+let timerId=null,timerEnd=0,timerTotal=0,pendingScorePop=null;
 
 function beep(freq,dur=0.15,type="sine"){if(!soundOn)return;try{const ctx=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)());const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.18,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+dur);}catch(e){}}
+
+// Category intro: categories reveal one by one (~2.5s, skippable).
+let introTimers=[],introFinish=null;
+function playCategoryIntro(categories,done){
+  const finish=()=>{if(done)done();};
+  if(!categories||!categories.length||window.matchMedia("(prefers-reduced-motion: reduce)").matches){finish();return;}
+  const ov=$("introOverlay"),wrap=$("introCats");
+  if(!ov||!wrap){finish();return;}
+  introTimers.forEach(clearTimeout);introTimers=[];
+  wrap.innerHTML=categories.map(c=>`<div class="intro-cat">${escapeHtml(c.name||c)}</div>`).join("");
+  ov.classList.remove("hidden","intro-out");
+  let finished=false;
+  const end=()=>{
+    if(finished)return;finished=true;
+    introTimers.forEach(clearTimeout);introTimers=[];introFinish=null;
+    ov.classList.add("intro-out");
+    setTimeout(()=>{ov.classList.add("hidden");ov.classList.remove("intro-out");
+      document.querySelectorAll("#board").forEach(b=>{b.classList.add("board-reveal");setTimeout(()=>b.classList.remove("board-reveal"),1100);});
+      finish();},360);
+  };
+  introFinish=end;
+  [...wrap.children].forEach((el,i)=>{
+    introTimers.push(setTimeout(()=>{el.classList.add("show");beep(523+i*110,.16,"triangle");},260+i*340));
+  });
+  introTimers.push(setTimeout(end,260+categories.length*340+750));
+}
+window.playCategoryIntro=playCategoryIntro;
+document.addEventListener("DOMContentLoaded",()=>{
+  const sk=$("introSkip");if(sk)sk.addEventListener("click",()=>{if(introFinish)introFinish();});
+});
+
 const sndBuzz=()=>beep(880,.18,"square"),sndGood=()=>{beep(660,.15);setTimeout(()=>beep(990,.25),140)},sndBad=()=>beep(180,.35,"sawtooth"),sndDD=()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.22),i*150))};
 
 function norm(s){return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/õ/g,"o").replace(/ä/g,"a").replace(/ö/g,"o").replace(/ü/g,"u").replace(/š/g,"s").replace(/ž/g,"z")
@@ -35,14 +66,14 @@ $("startBtn").addEventListener("click",()=>{
   board=BOARDS[bi];used=new Set();control=0;
   dailyDoubles=new Set();while(dailyDoubles.size<2)dailyDoubles.add(Math.floor(Math.random()*5)+"-"+Math.floor(Math.random()*5));
   $("setup").classList.add("hidden");$("finalView").classList.add("hidden");$("clueView").classList.add("hidden");$("game").classList.remove("hidden");
-  renderBoard();
+  renderBoard();playCategoryIntro(board.categories);
 });
-$("newBtn").addEventListener("click",()=>{stopTimer();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");const rv=$("roomView");if(rv)rv.classList.add("hidden");$("setup").classList.remove("hidden");});
+$("newBtn").addEventListener("click",()=>{stopTimer();if(introFinish)introFinish();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");const rv=$("roomView");if(rv)rv.classList.add("hidden");$("setup").classList.remove("hidden");});
 $("soundBtn").addEventListener("click",e=>{soundOn=!soundOn;e.target.textContent=soundOn?"🔊":"🔇";});
 $("tvBtn").addEventListener("click",()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();});
 
 function renderScores(){
-  $("scores").innerHTML=players.map((p,i)=>`<div class="score ${i===control?"control":""}"><div class="nm">${escapeHtml(p.name)}${i===control?" ⭐":""}</div><div class="pts">${p.score}</div><div class="key">sumisti: klahv ${i+1}</div></div>`).join("");
+  $("scores").innerHTML=players.map((p,i)=>`<div class="score ${i===control?"control":""} ${pendingScorePop&&pendingScorePop.i===i?(pendingScorePop.good?"pop-good":"pop-bad"):""}"><div class="nm">${escapeHtml(p.name)}${i===control?" ⭐":""}</div><div class="pts">${p.score}</div><div class="key">sumisti: klahv ${i+1}</div></div>`).join("");
 }
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&#39;"}[c]));}
 function renderBoard(){
@@ -51,10 +82,11 @@ function renderBoard(){
   let html=board.categories.map(c=>`<div class="cat">${c.name}</div>`).join("");
   for(let r=0;r<5;r++)for(let c=0;c<5;c++){
     const key=c+"-"+r;
-    html+=used.has(key)?`<div class="cell used">·</div>`:`<div class="cell" data-c="${c}" data-r="${r}">${VALUES[r]}</div>`;
+    html+=used.has(key)?`<div class="cell used">·</div>`:`<div class="cell" style="--d:${(r*5+c)*28}ms" data-c="${c}" data-r="${r}">${VALUES[r]}</div>`;
   }
   $("board").innerHTML=html;
   document.querySelectorAll(".cell[data-c]").forEach(el=>el.addEventListener("click",()=>openClue(+el.dataset.c,+el.dataset.r)));
+  pendingScorePop=null;
   if(used.size>=25)startFinal();
 }
 
@@ -69,6 +101,7 @@ function openClue(c,r){
   const cat=board.categories[c];const [clue,answer,alts]=cat.clues[r];
   cur={c,r,value:VALUES[r],clue,answer,alts:alts||[],catName:cat.name,phase:"buzz",buzzed:null,excluded:new Set(),wager:null,dd:dailyDoubles.has(c+"-"+r)};
   $("game").classList.add("hidden");$("clueView").classList.remove("hidden");
+  $("clueText").classList.remove("clue-anim");void $("clueText").offsetWidth;$("clueText").classList.add("clue-anim");
   $("feedback").textContent="";$("feedback").className="";
   $("answerArea").classList.add("hidden");$("wagerArea").classList.add("hidden");$("backBtn").classList.add("hidden");
   $("hostRight").classList.add("hidden");$("hostWrong").classList.add("hidden");$("hostReveal").classList.remove("hidden");
@@ -118,6 +151,7 @@ $("submitWager").addEventListener("click",()=>{
   $("wagerArea").classList.add("hidden");
   $("clueMeta").textContent="★ KULDPANUS ★ "+cur.catName+" · panus "+w;
   $("clueText").textContent=cur.clue;
+  $("clueText").classList.remove("clue-anim");void $("clueText").offsetWidth;$("clueText").classList.add("clue-anim");
   $("answeringWho").textContent=players[control].name+" vastab:";
   $("answerArea").classList.remove("hidden");$("answerInput").value="";$("answerInput").focus();
   $("hostRight").classList.remove("hidden");$("hostWrong").classList.remove("hidden");
@@ -128,17 +162,17 @@ function judge(correct,prefix=""){
   stopTimer();const i=cur.buzzed,amt=cur.wager??cur.value;
   $("hostRight").classList.add("hidden");$("hostWrong").classList.add("hidden");
   if(correct){
-    players[i].score+=amt;control=i;sndGood();
+    players[i].score+=amt;control=i;sndGood();pendingScorePop={i,good:true};
     finishClue(prefix+"✓ Õige, "+players[i].name+"! +"+amt+" · Vastus: "+cur.answer,true);
   }else{
-    players[i].score-=amt;sndBad();cur.excluded.add(i);
+    players[i].score-=amt;sndBad();cur.excluded.add(i);pendingScorePop={i,good:false};
     $("answerArea").classList.add("hidden");
     if(cur.dd||cur.excluded.size>=players.length){
       finishClue(prefix+"✗ Vale, "+players[i].name+". −"+amt+" · Õige vastus: "+cur.answer,false);
     }else{
       cur.phase="buzz";cur.buzzed=null;
       $("feedback").textContent=prefix+"✗ Vale, "+players[i].name+" (−"+amt+"). Teised, sumistage!";
-      $("feedback").className="bad";
+      $("feedback").className="bad pop";
       renderBuzz();startTimer(12,buzzTimeout);
     }
   }
@@ -146,7 +180,7 @@ function judge(correct,prefix=""){
 function finishClue(msg,good){
   stopTimer();cur.phase="done";used.add(cur.c+"-"+cur.r);
   $("buzzArea").innerHTML="";$("answerArea").classList.add("hidden");$("wagerArea").classList.add("hidden");
-  $("feedback").textContent=msg;$("feedback").className=good?"good":(good===false?"bad":"");
+  $("feedback").textContent=msg;$("feedback").className=(good?"good":(good===false?"bad":""))+" pop";
   $("backBtn").classList.remove("hidden");$("backBtn").focus();
 }
 $("backBtn").addEventListener("click",()=>{cur=null;$("clueView").classList.add("hidden");$("game").classList.remove("hidden");renderBoard();});
