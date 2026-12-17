@@ -29,6 +29,16 @@
       <select id="boardSelect"><option value="-1">Juhuslik laud</option></select>
     </label>
     <button id="startBtn" class="big gold">Alusta mängu</button>
+    <hr class="sep">
+    <h2>📱 Ruumi-mäng telefonidega</h2>
+    <p>Juht avab laua TV-l/arvutis, mängijad liituvad telefoniga ja sumistavad oma telefonist.</p>
+    <button id="createRoomBtn" class="gold">Loo ruum (juht)</button>
+    <div class="joinrow">
+      <input id="joinCode" type="text" placeholder="Ruumikood" maxlength="6" autocomplete="off">
+      <input id="joinName" type="text" placeholder="Sinu nimi" maxlength="24" autocomplete="off">
+      <button id="joinRoomBtn">Liitu ruumiga</button>
+    </div>
+    <div id="roomMsg"></div>
     <details><summary>Kuidas mängida?</summary>
       <p>Kontrolliv mängija valib kategooria ja summa. Kõik võivad sumistada (klahvid 1–4 või nupud). Õige vastus annab punktid ja valikuõiguse, vale vastus võtab punktid maha ja teised saavad uuesti sumistada. Kahes ruudus peitub <b>Kuldpanus</b> — valija panustab salaja. Lõpus on <b>Viimane küsimus</b> panustega.</p>
     </details>
@@ -71,9 +81,15 @@
     <h2>Viimane küsimus</h2>
     <div id="finalBody"></div>
   </section>
+
+  <section id="roomView" class="panel hidden">
+    <div id="roomBody"></div>
+  </section>
 </main>
-<footer>Originaalne mäng · 150 vihjet · mängijad samal seadmel, võrgutoad tulevad hiljem</footer>
+<footer>Originaalne mäng · 150 vihjet · üksikmäng + ruumi-mäng telefonidega</footer>
 <script src="clues.js"></script>
 <script src="app.js"></script>
+<script src="firebase-config.js"></script>
+<script src="room.js"></script>
 </body>
 </html>

@@ -37,7 +37,7 @@ $("startBtn").addEventListener("click",()=>{
   $("setup").classList.add("hidden");$("finalView").classList.add("hidden");$("clueView").classList.add("hidden");$("game").classList.remove("hidden");
   renderBoard();
 });
-$("newBtn").addEventListener("click",()=>{stopTimer();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");$("setup").classList.remove("hidden");});
+$("newBtn").addEventListener("click",()=>{stopTimer();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");const rv=$("roomView");if(rv)rv.classList.add("hidden");$("setup").classList.remove("hidden");});
 $("soundBtn").addEventListener("click",e=>{soundOn=!soundOn;e.target.textContent=soundOn?"🔊":"🔇";});
 $("tvBtn").addEventListener("click",()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();});
 
