@@ -137,12 +137,12 @@ if(["studio","premium","nordic","retro"].indexOf(t)>=0)document.documentElement.
     <div id="buzzArea"></div>
     <div id="answerArea" class="hidden">
       <div id="answeringWho"></div>
-      <input id="answerInput" type="text" autocomplete="off" placeholder="Kirjuta vastus…">
+      <input id="answerInput" type="text" autocomplete="off" enterkeyhint="send" placeholder="Kirjuta vastus…">
       <button id="submitAnswer" class="gold">Vasta</button>
     </div>
     <div id="wagerArea" class="hidden">
       <div id="wagerWho"></div>
-      <input id="wagerInput" type="number" min="5" step="5">
+      <input id="wagerInput" type="number" enterkeyhint="done" min="5" step="5">
       <button id="submitWager" class="gold">Panusta</button>
     </div>
     <div id="feedback"></div>

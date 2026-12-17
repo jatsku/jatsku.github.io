@@ -325,7 +325,7 @@ function clueHtml(room) {
     if (R.role === "player" && room.controlUid === R.uid) {
       const me = playersList(room).find(p => p.uid === R.uid);
       const max = Math.max(me ? me.score : 0, 500);
-      h += `<p>Panus 5–${max}:</p><input id="roomWager" type="number" min="5" max="${max}" value="${Math.min(200, max)}">
+      h += `<p>Panus 5–${max}:</p><input id="roomWager" type="number" enterkeyhint="done" min="5" max="${max}" value="${Math.min(200, max)}">
             <button class="gold" id="roomWagerBtn">Panusta</button>`;
     }
     return h + "</div>";
@@ -340,7 +340,7 @@ function clueHtml(room) {
   } else if (clue.phase === "answer" && clue.buzz) {
     h += `<p class="lead">🔔 ${escapeHtml(clue.buzz.name)} vastab!</p>`;
     if (R.role === "player" && clue.buzz.uid === R.uid && clue.answerText == null) {
-      h += `<input id="roomAnswer" type="text" autocomplete="off" placeholder="Kirjuta vastus…">
+      h += `<input id="roomAnswer" type="text" autocomplete="off" enterkeyhint="send" placeholder="Kirjuta vastus…">
             <button class="gold" id="roomAnswerBtn">Vasta</button>`;
     }
     if (clue.answerText != null) h += `<p>Vastus: <b>„${escapeHtml(clue.answerText)}“</b></p>`;
@@ -366,14 +366,14 @@ function finalHtml(room) {
     h += `<p>Panused: ${submitted(fin.wagers)}</p>`;
     if (R.role === "player" && (fin.wagers || {})[R.uid] == null) {
       const me = ps.find(p => p.uid === R.uid), max = Math.max(me ? me.score : 0, 0);
-      h += `<p>Sinu panus 0–${max}:</p><input id="finWager" type="number" min="0" max="${max}" value="0">
+      h += `<p>Sinu panus 0–${max}:</p><input id="finWager" type="number" enterkeyhint="done" min="0" max="${max}" value="0">
             <button class="gold" id="finWagerBtn">Kinnita panus</button>`;
     }
     if (R.role === "host") h += `<button class="gold" id="finClueBtn">Näita küsimust</button>`;
   } else if (room.phase === "finalAnswer") {
     h += `<div id="clueText">${escapeHtml(fin.clue || "")}</div><p>Vastused: ${submitted(fin.answers)}</p>`;
     if (R.role === "player" && (fin.answers || {})[R.uid] == null)
-      h += `<input id="finAnswer" type="text" autocomplete="off" placeholder="Vastus…">
+      h += `<input id="finAnswer" type="text" autocomplete="off" enterkeyhint="send" placeholder="Vastus…">
             <button class="gold" id="finAnswerBtn">Kinnita</button>`;
     if (R.role === "host") h += `<button class="gold" id="finRevealBtn">Avalda tulemused</button>`;
   } else if (room.phase === "finalDone") {
@@ -401,7 +401,13 @@ function renderRoomTimers() {
     t.textContent = "Aega: " + Math.max(0, Math.ceil((clue.answerDeadline - now) / 1000)) + " s";
 }
 function bindRoomButtons() {
-  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
+  const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", () => {
+    if (el.dataset.submitted) return; // Enter + click / double-tap: submit once
+    if (["roomWagerBtn", "roomAnswerBtn", "finWagerBtn", "finAnswerBtn"].includes(id)) {
+      el.dataset.submitted = "1"; el.disabled = true;
+    }
+    fn();
+  }); };
   on("roomStart", hostStart); on("roomFinal", hostStartFinal);
   on("roomBack", hostBackToBoard); on("roomRight", () => hostJudge(true));
   on("roomWrong", () => hostJudge(false));
@@ -426,14 +432,26 @@ function bindRoomButtons() {
     const open = () => { if (R.role === "host") hostOpenClue(c, r); else playerPick(c, r); };
     if (typeof window.flipCellThen === "function") window.flipCellThen(el, open); else open();
   }));
+  // Enter submits like tapping the button: clue answer, Kuldpanus wager,
+  // final wager and final answer on the player's phone.
+  if (typeof window.bindEnterSubmit === "function") {
+    window.bindEnterSubmit(document.getElementById("roomAnswer"), "roomAnswerBtn");
+    window.bindEnterSubmit(document.getElementById("roomWager"), "roomWagerBtn");
+    window.bindEnterSubmit(document.getElementById("finWager"), "finWagerBtn");
+    window.bindEnterSubmit(document.getElementById("finAnswer"), "finAnswerBtn");
+  }
   const ans = document.getElementById("roomAnswer");
-  if (ans) { ans.focus(); ans.addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("roomAnswerBtn").click(); }); }
+  if (ans) ans.focus();
 }
 
 // ---------- setup panel wiring ----------
 document.getElementById("createRoomBtn").addEventListener("click", createRoom);
 document.getElementById("joinRoomBtn").addEventListener("click", () =>
   joinRoom(document.getElementById("joinCode").value, document.getElementById("joinName").value));
+if (typeof window.bindEnterSubmit === "function") {
+  window.bindEnterSubmit(document.getElementById("joinCode"), "joinRoomBtn");
+  window.bindEnterSubmit(document.getElementById("joinName"), "joinRoomBtn");
+}
 const params = new URLSearchParams(location.search);
 if (params.get("room")) {
   document.getElementById("joinCode").value = params.get("room").toUpperCase();

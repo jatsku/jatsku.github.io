@@ -1,5 +1,19 @@
 "use strict";
 const $=id=>document.getElementById(id);
+// Enter in a text/number field acts exactly like clicking its submit
+// button (mouse/tap). Guarded against key-repeat, IME composition and
+// double-binding, and preventDefault stops any implicit form submit.
+function bindEnterSubmit(input,button){
+  if(!input||input.dataset.enterBound)return;
+  input.dataset.enterBound="1";
+  input.addEventListener("keydown",e=>{
+    if(e.key!=="Enter"||e.repeat||e.isComposing)return;
+    e.preventDefault();
+    const btn=typeof button==="string"?$(button):button;
+    if(btn&&!btn.disabled)btn.click();
+  });
+}
+window.bindEnterSubmit=bindEnterSubmit;
 const VALUES=[100,200,300,400,500];
 let players=[],control=0,board=null,boardIdx=-1,used=new Set(),dailyDoubles=new Set(),soundOn=true;
 let stats={answered:0,correct:0,streak:0,best:0},finalCounted=false;
@@ -318,8 +332,10 @@ $("submitAnswer").addEventListener("click",()=>{
   }
   judge(verdict==="correct");
 });
-$("answerInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("submitAnswer").click();});
+bindEnterSubmit($("answerInput"),"submitAnswer");
+bindEnterSubmit($("wagerInput"),"submitWager");
 $("submitWager").addEventListener("click",()=>{
+  if(!cur||cur.phase!=="wager")return;
   const max=Math.max(players[control].score,500);
   let w=Math.round(+$("wagerInput").value||0);w=Math.max(5,Math.min(max,w));
   cur.wager=w;cur.phase="answer";cur.buzzed=control;cur.closePrompted=false;
@@ -401,22 +417,27 @@ function renderFinalWager(){
   const max=Math.max(players[i].score,0);
   $("finalBody").innerHTML=`<p>Kategooria: <b>${f.category}</b></p>
     <p>${escapeHtml(players[i].name)} (skoor ${players[i].score}), anna seade edasi ja panusta salaja 0–${max}:</p>
-    <input id="fw" type="number" min="0" max="${max}" value="0"> <button class="gold" id="fwBtn">Kinnita panus</button>`;
+    <input id="fw" type="number" min="0" max="${max}" value="0" enterkeyhint="done"> <button class="gold" id="fwBtn">Kinnita panus</button>`;
+  let fwDone=false;
+  $("fw").focus();$("fw").select();
   $("fwBtn").addEventListener("click",()=>{
+    if(fwDone)return;fwDone=true;$("fwBtn").disabled=true;
     finalState.wagers[i]=Math.max(0,Math.min(max,Math.round(+$("fw").value||0)));
     finalState.idx++;renderFinalWager();
   });
+  bindEnterSubmit($("fw"),"fwBtn");
 }
 function renderFinalAnswer(){
   const f=board.final,i=finalState.idx;
   if(i>=players.length)return renderFinalResults();
   $("finalBody").innerHTML=`<p><b>${f.category}</b></p><div id="clueText">${f.clue}</div>
     <p>${escapeHtml(players[i].name)}, kirjuta vastus salaja:</p>
-    <input id="fa" type="text" autocomplete="off" placeholder="Vastus…"> <button class="gold" id="faBtn">Kinnita</button>`;
+    <input id="fa" type="text" autocomplete="off" placeholder="Vastus…" enterkeyhint="send"> <button class="gold" id="faBtn">Kinnita</button>`;
   $("fa").focus();
-  const go=()=>{finalState.answers[i]=$("fa").value;finalState.idx++;renderFinalAnswer();};
+  let faDone=false;
+  const go=()=>{if(faDone)return;faDone=true;$("faBtn").disabled=true;finalState.answers[i]=$("fa").value;finalState.idx++;renderFinalAnswer();};
   $("faBtn").addEventListener("click",go);
-  $("fa").addEventListener("keydown",e=>{if(e.key==="Enter")go();});
+  bindEnterSubmit($("fa"),"faBtn");
 }
 function soloGrade(acc,score){
   if(acc>=80&&score>0)return "🏆 MuldVillaku meister!";
