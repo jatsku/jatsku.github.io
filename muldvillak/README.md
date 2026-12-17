@@ -1,9 +1,9 @@
 # MuldVillak
 
-Originaalne eestikeelne viktoriinimäng. 150 vihjet kuuel laual, Kuldpanus,
+Originaalne eestikeelne viktoriinimäng. 750 vihjet 30 laual (lisaks 30 finaaliküsimust), Kuldpanus,
 viimane küsimus panustega, helid, TV täisekraan.
 
-Mäng: https://jatsku.github.io/muldvillak/
+Mäng: https://jatsku.github.io/ (ka https://jatsku.github.io/muldvillak/)
 
 - **Üksikmäng / sama seade:** 1–4 mängijat, sumistid klahvidega 1–4. Töötab alati.
 - **Ruumi-mäng telefonidega:** juht loob ruumi (5-täheline kood), mängijad

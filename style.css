@@ -1,0 +1,53 @@
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(1200px 700px at 50% -10%,#1d3fae,#071544 60%,#040b2a);color:#fff;min-height:100vh}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;flex-wrap:wrap;gap:8px}
+.logo{font-weight:900;letter-spacing:.14em;color:#ffd94d;text-shadow:0 2px 12px #0008;font-size:clamp(18px,3vw,28px)}
+button{background:#12308f;color:#fff;border:2px solid #3d63d8;border-radius:12px;padding:10px 16px;font-size:16px;cursor:pointer;font-weight:600}
+button:hover{background:#1a41b8}button:disabled{opacity:.4;cursor:default}
+button.gold{background:linear-gradient(#ffe27a,#f5b921);color:#231a00;border-color:#ffe9a3}
+button.big{font-size:22px;padding:14px 34px}
+main{max-width:1200px;margin:0 auto;padding:10px 16px 30px}
+.panel{background:#0a1f63cc;border:2px solid #2c4fc4;border-radius:20px;padding:28px;text-align:center;box-shadow:0 18px 50px #000a}
+h1{font-size:clamp(34px,6vw,58px);margin:.1em 0;color:#ffd94d}
+.lead{font-size:18px;opacity:.92;max-width:640px;margin:0 auto 20px}
+label{display:block;margin:14px auto;font-weight:600}
+select,input[type=text],input[type=number]{font-size:18px;padding:10px 14px;border-radius:10px;border:2px solid #3d63d8;margin-left:8px;max-width:90%}
+#nameFields input{display:block;margin:8px auto;width:min(320px,90%)}
+details{margin-top:22px;text-align:left;max-width:640px;margin-inline:auto;line-height:1.5}
+.hidden{display:none!important}
+#scores{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin:6px 0}
+.score{background:#0a1f63;border:2px solid #2c4fc4;border-radius:14px;padding:8px 18px;text-align:center;min-width:130px}
+.score.control{border-color:#ffd94d;box-shadow:0 0 0 2px #ffd94d66,0 0 18px #ffd94d55}
+.score .nm{font-weight:700}.score .pts{font-size:26px;font-weight:900;color:#ffd94d}
+.score .key{font-size:12px;opacity:.75}
+#status{text-align:center;font-size:18px;margin:10px 0;min-height:26px}
+#board{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.cat{background:#081a55;border:2px solid #2c4fc4;border-radius:12px;padding:14px 6px;text-align:center;font-weight:900;text-transform:uppercase;letter-spacing:.04em;font-size:clamp(12px,2.2vw,20px);display:flex;align-items:center;justify-content:center;min-height:64px}
+.cell{background:linear-gradient(#1740b8,#0d2a86);border:2px solid #3d63d8;border-radius:12px;padding:20px 4px;text-align:center;font-size:clamp(20px,4vw,38px);font-weight:900;color:#ffd94d;cursor:pointer}
+.cell:hover{background:linear-gradient(#1f4fd6,#12379f)}
+.cell.used{background:#081a55;color:#33509e;cursor:default}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.center{justify-content:center}
+#clueMeta{color:#ffd94d;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+#clueText{font-size:clamp(26px,5vw,46px);font-weight:800;line-height:1.25;margin:26px auto;max-width:900px}
+#timerBar{height:10px;background:#081a55;border-radius:6px;overflow:hidden;margin:14px auto;max-width:700px}
+#timerFill{height:100%;background:linear-gradient(90deg,#ffd94d,#ff8a3d);width:100%}
+#buzzArea{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:18px 0}
+.buzz{font-size:20px;padding:18px 26px;border-radius:16px;background:linear-gradient(#2fbf71,#15924f);border-color:#7ee2ae}
+.buzz.locked{background:#555;border-color:#888}
+#feedback{font-size:22px;font-weight:800;margin:16px 0;min-height:30px}
+#feedback.good{color:#5eeaa0}#feedback.bad{color:#ff8f8f}
+#answeringWho,#wagerWho{font-size:20px;font-weight:700;margin-bottom:10px}
+footer{text-align:center;opacity:.65;padding:16px;font-size:14px}
+.finalrow{margin:12px auto;max-width:560px;text-align:left;font-size:18px}
+.winner{font-size:clamp(28px,5vw,44px);color:#ffd94d;font-weight:900}
+@media(max-width:640px){.cell{padding:14px 2px}.cat{min-height:52px}button{padding:9px 12px}}
+.sep{border:none;border-top:2px solid #2c4fc4;margin:26px auto;max-width:640px}
+.joinrow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+.joinrow input{margin-left:0}
+#roomMsg{margin-top:12px;color:#ffd94d;font-weight:600;min-height:22px}
+.roomcode{font-size:20px;margin-bottom:12px}.roomcode b{color:#ffd94d;letter-spacing:.1em}
+.bigbuzz{font-size:34px;font-weight:900;padding:44px 30px;width:min(420px,92%);border-radius:24px;background:linear-gradient(#8a93a6,#5a6274);border:4px solid #c6cede}
+.bigbuzz.armed{background:linear-gradient(#2fbf71,#15924f);border-color:#7ee2ae;box-shadow:0 0 34px #2fbf7188}
+#buzzHint{margin-top:12px;font-size:19px;font-weight:700;min-height:26px}
+#roomTimer{font-size:20px;font-weight:800;color:#ffd94d;min-height:26px}
+.dim{opacity:.65;font-size:14px}
