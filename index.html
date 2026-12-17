@@ -1,55 +1,121 @@
 <!DOCTYPE html>
-<html lang="et">
+<html lang="et" data-theme="studio">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MuldVillak — eestikeelne viktoriinimäng</title>
-<meta name="description" content="Originaalne eestikeelne viktoriinimäng 1–4 mängijale.">
+<meta name="description" content="Originaalne eestikeelne viktoriinimäng: 750 vihjet, üksikmäng, sama seade ja ruumi-mäng telefonidega.">
+<script>
+/* Apply saved theme before first paint (no flash). */
+try{var t=localStorage.getItem("muldvillakTheme");
+if(["studio","premium","nordic","retro"].indexOf(t)>=0)document.documentElement.setAttribute("data-theme",t);}catch(e){}
+</script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <div class="logo">✦ MULDVILLAK ✦</div>
+  <div class="logo">MULD<span>VILLAK</span></div>
   <div class="headbtns">
-    <button id="soundBtn" title="Heli">🔊</button>
+    <button id="soundBtn" title="Heli sisse/välja">Heli: sees</button>
     <button id="wakeBtn" title="Ekraan püsib mängu ajal ärkvel" aria-pressed="true">☀️ Ekraan</button>
-    <button id="tvBtn" title="Täisekraan / TV">⛶ TV</button>
-    <button id="newBtn" title="Uus mäng">↺ Uus mäng</button>
+    <button id="tvBtn" title="Täisekraan / TV">Täisekraan</button>
+    <button id="newBtn" title="Uus mäng">Uus mäng</button>
   </div>
 </header>
 
 <div id="introOverlay" class="hidden" role="dialog" aria-label="Tänased teemad">
-  <div class="intro-title">✦ Tänased teemad ✦</div>
+  <div class="intro-title">Tänased teemad</div>
   <div id="introCats"></div>
   <button id="introSkip" type="button">Jäta vahele →</button>
 </div>
 
 <main>
-  <section id="setup" class="panel">
-    <h1>MuldVillak</h1>
-    <p class="lead">Eestikeelne viktoriinilaud 1–4 mängijale samal seadmel. Mäng on kohtunik: vali ruut, vasta, punktid ja seeria loetakse automaatselt. Küsimuse vormis pole vaja.</p>
-    <button id="soloBtn" class="big gold">🎯 Üksikmäng — sina vs laud</button>
-    <p class="dim">Üksikmängus sumistamist pole: valid ruudu ja vastad kohe (36 s). Laud on vaikimisi juhuslik.</p>
-    <label>Mängijate arv
-      <select id="playerCount"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
-    </label>
-    <div id="nameFields"></div>
-    <label>Laud
-      <select id="boardSelect"><option value="-1">🎲 Juhuslik laud (iga kord uus)</option></select>
-    </label>
-    <button id="startBtn" class="big gold">Alusta mängu</button>
-    <hr class="sep">
-    <h2>📱 Ruumi-mäng telefonidega</h2>
-    <p>Juht avab laua TV-l/arvutis, mängijad liituvad telefoniga ja sumistavad oma telefonist.</p>
-    <button id="createRoomBtn" class="gold">Loo ruum (juht)</button>
-    <div class="joinrow">
-      <input id="joinCode" type="text" placeholder="Ruumikood" maxlength="6" autocomplete="off">
-      <input id="joinName" type="text" placeholder="Sinu nimi" maxlength="24" autocomplete="off">
-      <button id="joinRoomBtn">Liitu ruumiga</button>
+  <section id="setup">
+    <div class="hero">
+      <p class="eyebrow">Eestikeelne viktoriinimäng</p>
+      <h1>MuldVillak</h1>
+      <p class="lead">Viis kategooriat, 25 ruutu, üks võitja. Mäng on kohtunik: vali ruut, vasta ajaga võidu ja kogu punktid. Vastust ei pea küsimuse vormis ütlema.</p>
+      <ul class="stats" aria-label="Mängu andmed">
+        <li><strong>750</strong><span>vihjet</span></li>
+        <li><strong>30</strong><span>lauda</span></li>
+        <li><strong>1–6</strong><span>mängijat</span></li>
+        <li><strong>100–500</strong><span>punkti ruudus</span></li>
+      </ul>
+      <div class="boardpick">
+        <label for="boardSelect">Laud</label>
+        <select id="boardSelect"><option value="-1">Juhuslik laud (iga kord uus)</option></select>
+      </div>
     </div>
-    <div id="roomMsg"></div>
-    <details><summary>Kuidas mängida?</summary>
-      <p>Kontrolliv mängija valib kategooria ja summa. Kõik võivad sumistada (klahvid 1–4 või nupud). Õige vastus annab punktid ja valikuõiguse, vale vastus võtab punktid maha ja teised saavad uuesti sumistada. Kahes ruudus peitub <b>Kuldpanus</b> — valija panustab salaja. Vastamiseks on aega 36 sekundit (Kuldpanusel 45 sekundit, telefonimängus 45/60 sekundit). Lõpus on <b>Viimane küsimus</b> panustega. Üksikmängus näed edenemist, õigsust ja seeriat ning lõpus kokkuvõtet hindega. Pausinupp peatab taimeri ja peidab vihje. Mängu ajal hoiab leht ekraani ärkvel (☀️ nupp üleval; töötab brauserites, mis seda toetavad, nt Chrome Androidis).</p>
+
+    <div class="modes">
+      <article class="mode-card mode-featured">
+        <p class="mode-tag">Kiireim algus</p>
+        <h2>Üksikmäng</h2>
+        <p>Sina laua vastu. Sumistamist pole — valid ruudu ja vastad kohe. Mäng loeb õiged vastused, seeria ja lõpphinde.</p>
+        <ul class="mode-points">
+          <li>36 sekundit vastamiseks</li>
+          <li>Edenemine ja täpsus ekraanil</li>
+          <li>Uus juhuslik laud ühe vajutusega</li>
+        </ul>
+        <button id="soloBtn" class="big gold">Alusta üksikmängu</button>
+      </article>
+
+      <article class="mode-card">
+        <p class="mode-tag">Üks ekraan</p>
+        <h2>Sama seade</h2>
+        <p>1–4 mängijat ühe arvuti või TV taga. Sumistatakse nuppudega või klahvidega 1–4.</p>
+        <label class="field">Mängijate arv
+          <select id="playerCount"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
+        </label>
+        <div id="nameFields"></div>
+        <button id="startBtn" class="big">Alusta mängu</button>
+      </article>
+
+      <article class="mode-card">
+        <p class="mode-tag">Igaühel oma telefon</p>
+        <h2>Ruumi-mäng</h2>
+        <p>Juht avab laua TV-l või arvutis, kuni 6 mängijat liituvad telefoniga ja sumistavad oma telefonist.</p>
+        <button id="createRoomBtn" class="big">Loo ruum (juht)</button>
+        <div class="joinrow">
+          <input id="joinCode" type="text" placeholder="Ruumikood" maxlength="6" autocomplete="off" aria-label="Ruumikood">
+          <input id="joinName" type="text" placeholder="Sinu nimi" maxlength="24" autocomplete="off" aria-label="Sinu nimi">
+          <button id="joinRoomBtn">Liitu ruumiga</button>
+        </div>
+        <div id="roomMsg" role="status"></div>
+      </article>
+    </div>
+
+    <section class="themes" aria-labelledby="themesTitle">
+      <div class="themes-head">
+        <h2 id="themesTitle">Välimus</h2>
+        <p>Vali kujundus. Valik jääb sellel seadmel meelde ja kehtib kogu mängule.</p>
+      </div>
+      <div class="theme-grid" role="radiogroup" aria-label="Kujunduse valik">
+        <button type="button" class="theme-card" data-theme-choice="studio" role="radio" aria-checked="true">
+          <span class="theme-preview tp-studio" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="theme-name">Stuudio</span>
+          <span class="theme-desc">Klassikaline sinine tele­stuudio kuldsete punktidega.</span>
+        </button>
+        <button type="button" class="theme-card" data-theme-choice="premium" role="radio" aria-checked="false">
+          <span class="theme-preview tp-premium" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="theme-name">Must ja kuld</span>
+          <span class="theme-desc">Tume, rahulik ja pidulik. Serif-pealkirjad.</span>
+        </button>
+        <button type="button" class="theme-card" data-theme-choice="nordic" role="radio" aria-checked="false">
+          <span class="theme-preview tp-nordic" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="theme-name">Põhjamaine</span>
+          <span class="theme-desc">Hele ja minimalistlik, palju õhku, roheline aktsent.</span>
+        </button>
+        <button type="button" class="theme-card" data-theme-choice="retro" role="radio" aria-checked="false">
+          <span class="theme-preview tp-retro" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="theme-name">Retro</span>
+          <span class="theme-desc">Soe kreem, põlenud oranž ja vana mängusaate hõng.</span>
+        </button>
+      </div>
+    </section>
+
+    <details class="howto"><summary>Kuidas mängida?</summary>
+      <p>Kontrolliv mängija valib kategooria ja summa. Kõik võivad sumistada (klahvid 1–4, nupud või oma telefon). Õige vastus annab punktid ja valikuõiguse, vale vastus võtab punktid maha ja teised saavad uuesti sumistada. Kahes ruudus peitub <b>Kuldpanus</b> — valija panustab salaja. Vastamiseks on aega 36 sekundit (Kuldpanusel 45 sekundit, telefonimängus 45/60 sekundit). Lõpus on <b>Viimane küsimus</b> panustega. Üksikmängus näed edenemist, õigsust ja seeriat ning lõpus kokkuvõtet hindega. Pausinupp peatab taimeri ja peidab vihje. Mängu ajal hoiab leht ekraani ärkvel (☀️ nupp üleval; töötab brauserites, mis seda toetavad, nt Chrome Androidis).</p>
     </details>
   </section>
 
@@ -81,8 +147,8 @@
     </div>
     <div id="feedback"></div>
     <div class="row center hostrow">
-      <button id="pauseBtn">⏸ Paus</button>
-      <button id="hostReveal">👁 Näita vastust (juht)</button>
+      <button id="pauseBtn">Paus</button>
+      <button id="hostReveal">Näita vastust (juht)</button>
       <button id="hostRight" class="hidden">✓ Õigeks</button>
       <button id="hostWrong" class="hidden">✗ Valeks</button>
       <button id="backBtn" class="hidden gold">Tagasi lauale</button>
@@ -98,7 +164,8 @@
     <div id="roomBody"></div>
   </section>
 </main>
-<footer>Originaalne mäng · 750 vihjet · 30 lauda · üksikmäng + ruumi-mäng telefonidega</footer>
+<footer>MuldVillak · originaalne eestikeelne mäng · 750 vihjet · 30 lauda</footer>
+<script src="theme.js"></script>
 <script src="clues.js"></script>
 <script src="app.js"></script>
 <script src="firebase-config.js"></script>

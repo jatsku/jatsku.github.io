@@ -6,6 +6,9 @@ mängu ajal (Screen Wake Lock, ☀️ nupp; toetatud brauserites nt Chrome
 Androidis — vanem iOS Safari ei pruugi toetada, siis pikenda telefoni
 ekraani väljalülitusaega seadetes).
 
+Välimus: 4 valitavat kujundust (Stuudio, Must ja kuld, Põhjamaine, Retro),
+valik jääb seadmele meelde.
+
 Mäng: https://jatsku.github.io/ (ka https://jatsku.github.io/muldvillak/)
 
 - **Üksikmäng / sama seade:** 1–4 mängijat, sumistid klahvidega 1–4. Töötab alati.

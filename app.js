@@ -138,7 +138,7 @@ $("soloBtn").addEventListener("click",()=>{
   startGame([name],+$("boardSelect").value);
 });
 $("newBtn").addEventListener("click",()=>{setWakeLockWanted(false);stopTimer();if(introFinish)introFinish();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");const rv=$("roomView");if(rv)rv.classList.add("hidden");$("setup").classList.remove("hidden");});
-$("soundBtn").addEventListener("click",e=>{soundOn=!soundOn;e.target.textContent=soundOn?"🔊":"🔇";});
+$("soundBtn").addEventListener("click",e=>{soundOn=!soundOn;e.target.textContent=soundOn?"Heli: sees":"Heli: väljas";});
 $("tvBtn").addEventListener("click",()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();});
 
 function renderScores(){
