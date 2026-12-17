@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MuldVillak — eestikeelne viktoriinimäng</title>
+<meta name="description" content="Originaalne eestikeelne viktoriinimäng 1–4 mängijale.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="logo">✦ MULDVILLAK ✦</div>
+  <div class="headbtns">
+    <button id="soundBtn" title="Heli">🔊</button>
+    <button id="tvBtn" title="Täisekraan / TV">⛶ TV</button>
+    <button id="newBtn" title="Uus mäng">↺ Uus mäng</button>
+  </div>
+</header>
+
+<main>
+  <section id="setup" class="panel">
+    <h1>MuldVillak</h1>
+    <p class="lead">Eestikeelne viktoriinilaud 1–4 mängijale samal seadmel. Vali ruut, vajuta sumisti, vasta — küsimuse vormis pole vaja.</p>
+    <label>Mängijate arv
+      <select id="playerCount"><option>1</option><option selected>2</option><option>3</option><option>4</option></select>
+    </label>
+    <div id="nameFields"></div>
+    <label>Laud
+      <select id="boardSelect"><option value="-1">Juhuslik laud</option></select>
+    </label>
+    <button id="startBtn" class="big gold">Alusta mängu</button>
+    <details><summary>Kuidas mängida?</summary>
+      <p>Kontrolliv mängija valib kategooria ja summa. Kõik võivad sumistada (klahvid 1–4 või nupud). Õige vastus annab punktid ja valikuõiguse, vale vastus võtab punktid maha ja teised saavad uuesti sumistada. Kahes ruudus peitub <b>Kuldpanus</b> — valija panustab salaja. Lõpus on <b>Viimane küsimus</b> panustega.</p>
+    </details>
+  </section>
+
+  <section id="game" class="hidden">
+    <div id="scores"></div>
+    <div id="status"></div>
+    <div id="board"></div>
+    <div class="row center">
+      <button id="finalBtn" class="gold">Viimase küsimuse juurde →</button>
+    </div>
+  </section>
+
+  <section id="clueView" class="panel hidden">
+    <div id="clueMeta"></div>
+    <div id="timerBar"><div id="timerFill"></div></div>
+    <div id="clueText"></div>
+    <div id="buzzArea"></div>
+    <div id="answerArea" class="hidden">
+      <div id="answeringWho"></div>
+      <input id="answerInput" type="text" autocomplete="off" placeholder="Kirjuta vastus…">
+      <button id="submitAnswer" class="gold">Vasta</button>
+    </div>
+    <div id="wagerArea" class="hidden">
+      <div id="wagerWho"></div>
+      <input id="wagerInput" type="number" min="5" step="5">
+      <button id="submitWager" class="gold">Panusta</button>
+    </div>
+    <div id="feedback"></div>
+    <div class="row center hostrow">
+      <button id="hostReveal">👁 Näita vastust (juht)</button>
+      <button id="hostRight" class="hidden">✓ Õigeks</button>
+      <button id="hostWrong" class="hidden">✗ Valeks</button>
+      <button id="backBtn" class="hidden gold">Tagasi lauale</button>
+    </div>
+  </section>
+
+  <section id="finalView" class="panel hidden">
+    <h2>Viimane küsimus</h2>
+    <div id="finalBody"></div>
+  </section>
+</main>
+<footer>Originaalne mäng · 150 vihjet · mängijad samal seadmel, võrgutoad tulevad hiljem</footer>
+<script src="clues.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
