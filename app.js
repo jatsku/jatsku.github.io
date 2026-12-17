@@ -95,9 +95,17 @@ document.addEventListener("DOMContentLoaded",()=>{
 
 const sndBuzz=()=>beep(880,.18,"square"),sndGood=()=>{beep(660,.15);setTimeout(()=>beep(990,.25),140)},sndBad=()=>beep(180,.35,"sawtooth"),sndDD=()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.22),i*150))};
 
+// Meaningful symbols (@ # % € $ + = …) are kept as separate tokens so a
+// symbol answer like "@" does not normalize to empty and get marked wrong.
+// Purely typographic punctuation (hyphens in names, apostrophes, full
+// stops) is still dropped, and decimal comma/dot are unified ("3,14"="3.14").
 function norm(s){return (s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/õ/g,"o").replace(/ä/g,"a").replace(/ö/g,"o").replace(/ü/g,"u").replace(/š/g,"s").replace(/ž/g,"z")
- .replace(/^(mis|kes|kus|milline|millised|kuidas|kui palju|mis on|kes on|kus on|mis on see|kes on see)\s+/,"").replace(/^(see|need|tema|ta)\s+/,"")
- .replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();}
+ .replace(/^(mis on see|kes on see|mis on|kes on|kus on|kui palju|millised|milline|kuidas|mis|kes|kus)\s+/,"").replace(/^(see|need|tema|ta)\s+/,"")
+ .replace(/(\d)[.,](\d)/g,"$1.$2").replace(/\.(?=\s|$)/g," ")
+ .replace(/(^|\s)[-–—](\d)/g,"$1−$2")
+ .replace(/([@#%€$£¥+=*\/\\<>^~°§&|×÷±√π∞−])/g," $1 ")
+ .replace(/[^a-z0-9@#%€$£¥+=*\/\\<>^~°§&|×÷±√π∞−. ]/g," ")
+ .replace(/\s+/g," ").trim();}
 function lev(a,b){const m=a.length,n=b.length;if(Math.abs(m-n)>2)return 9;const d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=0;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n];}
 // Generic descriptor words: answering only one of these is never enough
 // ("apteek" for Raeapteek), but dropping one is fine ("hispaania" for
