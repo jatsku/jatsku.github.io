@@ -75,7 +75,7 @@
   .feedback.bad{color:var(--bad)}
   .feedback .break{color:var(--text);font-weight:600}
   .stats{
-    display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px;
+    display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:18px;
   }
   .stat{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center}
   .stat .v{font-size:22px;font-weight:800}
@@ -99,7 +99,7 @@
     main{grid-template-columns:1fr;gap:14px;padding:10px 12px 24px}
     header{padding:14px 12px 2px}
     .panel{min-height:0;padding:16px}
-    .stats{grid-template-columns:repeat(4,1fr)}
+    .stats{grid-template-columns:repeat(3,1fr)}
     #answer{width:140px;font-size:26px}
     footer{padding:0 12px 22px}
   }
@@ -163,6 +163,7 @@
       <div class="stat"><div class="v" id="stStreak">0</div><div class="k">Streak</div></div>
       <div class="stat"><div class="v" id="stVisits">0</div><div class="k">Visits</div></div>
       <div class="stat"><div class="v" id="stAvg">—</div><div class="k">3-dart avg</div></div>
+      <div class="stat"><div class="v" id="stCalc">—</div><div class="k">Calc / visit</div></div>
     </div>
 
     <div class="history">
@@ -177,7 +178,7 @@
   The last dart must be a <b>double</b> or the <b>bull (50)</b> to finish on exactly 0; enter <b>0</b> for a checkout.
   Bust (below 0, exactly 1 left, or 0 without a double): the whole visit scores 0 and the score stays as it was —
   enter the same LEFT number again. Bogey numbers (159, 162, 163, 165, 166, 168, 169) cannot be finished in one visit.
-  Levels cap the leg length (501: Pub max <b>60</b> darts, League <b>30</b>, Pro <b>16</b>; shorter starts scale down), so a leg never drags on. Press <b>Enter</b> to check and to move on.
+  Levels cap the leg length (501: Pub max <b>60</b> darts, League <b>30</b>, Pro <b>16</b>; shorter starts scale down), so a leg never drags on. Press <b>Enter</b> to check and to move on. Calculation time runs from when the answer box opens until you submit — dart-landing time does not count.
 </footer>
 
 <script>
@@ -410,7 +411,8 @@ function generateLegPlan(start){
 const $ = id => document.getElementById(id);
 let startScore = 501, left = 501, visit = null, visitNo = 0;
 let legPlan = [], legCap = 30, legDarts = 0;
-let stats = { visits:0, correct:0, streak:0, bestStreak:0, points:0, darts:0, legs:0 };
+let stats = { visits:0, correct:0, streak:0, bestStreak:0, points:0, darts:0, legs:0, calcMs:0, calcVisits:0 };
+let legCalcMs = 0, visitCalcStart = null, visitCalcMs = 0;
 let wrongThisVisit = 0, phase = "answer"; // answer | feedback | finished
 let soundOn = false;
 let dartTimers = [], dartAnimationToken = 0, dartsAnimating = false, landedDarts = 0;
@@ -566,24 +568,31 @@ function breakdownText(){
 }
 let leftBeforeVisit = 501;
 
+function formatCalcTime(ms){
+  const sec = ms / 1000;
+  if (sec < 59.95) return sec.toFixed(1) + " s";
+  const m = Math.floor(sec / 60), r = Math.round(sec - m * 60);
+  return r === 60 ? (m + 1) + " min 0 s" : m + " min " + r + " s";
+}
 function renderStats(){
   $("stAcc").textContent = stats.visits ? Math.round(100*stats.correct/stats.visits) + "%" : "—";
   $("stStreak").textContent = stats.streak;
   $("stVisits").textContent = stats.visits;
   $("stAvg").textContent = stats.darts ? (stats.points/stats.darts*3).toFixed(1) : "—";
+  $("stCalc").textContent = stats.calcVisits ? formatCalcTime(stats.calcMs/stats.calcVisits) : "—";
 }
 function addHistory(ok){
   const ol = $("history");
   const empty = ol.querySelector(".empty"); if (empty) empty.remove();
   const li = document.createElement("li");
   const tag = visit.bust ? "BUST" : visit.checkout ? "OUT" : visit.visitScore;
-  li.innerHTML = `<span>#${visitNo} ${leftBeforeVisit} · ${notationText(visit.darts)} (${tag})</span>` +
+  li.innerHTML = `<span>#${visitNo} ${leftBeforeVisit} · ${notationText(visit.darts)} (${tag}) · ⏱ ${formatCalcTime(visitCalcMs)}</span>` +
                  `<span>→ <b>${visit.leftAfter}</b> <span class="${ok?"ok":"no"}">${ok?"✓":"✗"}</span></span>`;
   ol.prepend(li);
 }
 
 function nextVisit(){
-  phase = "answer"; wrongThisVisit = 0;
+  phase = "answer"; wrongThisVisit = 0; visitCalcStart = null; visitCalcMs = 0;
   leftBeforeVisit = left;
   visit = legPlan[visitNo] || generateVisit(left);
   visitNo++;
@@ -607,12 +616,20 @@ function nextVisit(){
       $("ask").textContent = "Deduct the visit. What is left?";
       $("answer").disabled = false;
       $("checkBtn").disabled = false; $("revealBtn").disabled = false;
+      visitCalcStart = performance.now(); // calculation clock starts; landing animation excluded
       $("answer").focus();
     });
   renderNotation();
 }
 
 function finishVisit(ok){
+  if (visitCalcStart !== null){
+    visitCalcMs = Math.max(0, performance.now() - visitCalcStart);
+    visitCalcStart = null;
+  }
+  legCalcMs += visitCalcMs;
+  stats.calcMs = (stats.calcMs || 0) + visitCalcMs;
+  stats.calcVisits = (stats.calcVisits || 0) + 1;
   phase = visit.checkout ? "finished" : "feedback";
   stats.visits++; stats.darts += visit.darts.length; stats.points += visit.visitScore;
   legDarts += visit.darts.length;
@@ -620,6 +637,12 @@ function finishVisit(ok){
   else stats.streak = 0;
   if (visit.checkout) stats.legs++;
   addHistory(ok); renderStats(); save();
+  if (visit.checkout){
+    $("feedback").innerHTML += `<br>Leg finished in ${legDarts} darts. Accuracy ${Math.round(100*stats.correct/stats.visits)}%.` +
+      `<br>⏱ Calculation time: <b>${formatCalcTime(legCalcMs)}</b> total · ${formatCalcTime(legCalcMs/visitNo)} per visit.`;
+  } else {
+    $("feedback").innerHTML += ` <span class="break">⏱ ${formatCalcTime(visitCalcMs)}</span>`;
+  }
   left = visit.leftAfter;
   $("answer").disabled = true;
   $("checkBtn").hidden = true; $("revealBtn").hidden = true;
@@ -635,8 +658,7 @@ function check(){
   const guess = Number(raw);
   if (guess === visit.leftAfter){
     $("feedback").className = "feedback good";
-    $("feedback").innerHTML = `✓ Correct. <span class="break">${breakdownText()}</span>` +
-      (visit.checkout ? `<br>Leg finished in ${legDarts + visit.darts.length} darts (max ${legCap}). Accuracy ${Math.round(100*(stats.correct+1)/(stats.visits+1))}%.` : "");
+    $("feedback").innerHTML = `✓ Correct. <span class="break">${breakdownText()}</span>`;
     beep(880, 140);
     finishVisit(true);
   } else {
@@ -665,7 +687,7 @@ function advance(){
   else if (phase === "feedback") nextVisit();
 }
 function newLeg(){
-  left = startScore; visitNo = 0; legDarts = 0;
+  left = startScore; visitNo = 0; legDarts = 0; legCalcMs = 0; visitCalcStart = null; visitCalcMs = 0;
   const plan = generateLegPlan(startScore);
   legPlan = plan.visits; legCap = plan.cap;
   $("history").innerHTML = `<li class="empty">No visits yet.</li>`;
@@ -698,7 +720,7 @@ newLeg();
 
 /* exposed for automated tests */
 window.__darts = { scorePoint, generateVisit, generateLegPlan, pickTarget,
-  maxDartsFor, LEVELS, ORDER, R, BOGEY, DART_TIMING,
+  maxDartsFor, LEVELS, ORDER, R, BOGEY, DART_TIMING, formatCalcTime,
   setLevel(l){ level = l; } };
 </script>
 </body>
