@@ -24,8 +24,9 @@ if(["studio","premium","nordic","retro"].indexOf(t)>=0)document.documentElement.
 </header>
 
 <div id="introOverlay" class="hidden" role="dialog" aria-label="Tänased teemad">
-  <div class="intro-title">Tänased teemad</div>
-  <div id="introCats"></div>
+  <div class="intro-title">Tänased teemad:</div>
+  <div id="introCats" aria-live="polite"></div>
+  <div id="introProgress" class="intro-progress" aria-hidden="true"></div>
   <button id="introSkip" type="button">Jäta vahele →</button>
 </div>
 

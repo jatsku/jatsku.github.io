@@ -173,13 +173,13 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:14px}
 #introOverlay{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:24px;text-align:center;background:radial-gradient(1000px 650px at 50% 20%,var(--bg-glow),var(--bg) 68%);opacity:1;transition:opacity .35s ease}
 #introOverlay.intro-out{opacity:0;pointer-events:none}
 .intro-title{color:var(--accent);font-family:var(--font-head);font-weight:var(--head-weight);letter-spacing:.16em;text-transform:uppercase;font-size:clamp(20px,4vw,34px);animation:introTitle .5s ease both}
-#introCats{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;max-width:1050px;perspective:800px}
-.intro-cat{background:linear-gradient(var(--cell),var(--cell-2));color:var(--cell-text);border:2px solid var(--accent);border-radius:16px;padding:22px 26px;font-weight:900;text-transform:uppercase;letter-spacing:.05em;font-size:clamp(18px,3.4vw,32px);box-shadow:var(--shadow);opacity:0}
-.intro-cat.show{animation:catIn .55s cubic-bezier(.2,1.4,.4,1) backwards;opacity:.42;transform:scale(.94);transition:opacity .35s ease,transform .35s ease,box-shadow .35s ease}
-.intro-cat.current{opacity:1;transform:scale(1.09);box-shadow:0 0 0 3px var(--accent),var(--shadow)}
+#introCats{display:grid;place-items:center;width:min(92vw,980px);min-height:clamp(150px,28vh,250px)}
+.intro-cat{max-width:100%;background:linear-gradient(var(--cell),var(--cell-2));color:var(--cell-text);border:3px solid var(--accent);border-radius:22px;padding:clamp(26px,5vw,48px) clamp(30px,7vw,76px);font-family:var(--font-head);font-weight:900;text-transform:uppercase;letter-spacing:.06em;line-height:1.08;overflow-wrap:anywhere;font-size:clamp(34px,8vw,76px);box-shadow:0 0 0 3px var(--accent),var(--shadow);opacity:0;animation:introSlide 1.65s ease both}
+.intro-progress{min-height:1.4em;color:var(--muted);font-weight:800;letter-spacing:.14em}
 #introSkip{opacity:.85}
 @keyframes introTitle{from{opacity:0;transform:translateY(-18px)}to{opacity:1;transform:none}}
-@keyframes catIn{from{opacity:0;transform:translateY(34px) rotateX(72deg) scale(.88)}to{opacity:1;transform:none}}
+/* 0.35s arrive, 1s stay, 0.3s leave. */
+@keyframes introSlide{0%{opacity:0;transform:translateY(52px) scale(.92)}21%{opacity:1;transform:none}82%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-46px) scale(.94)}}
 .board-reveal .cat{animation:cellIn .45s ease both}
 .board-reveal .cell{animation:cellIn .45s ease both;animation-delay:var(--d,0ms)}
 @keyframes cellIn{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}

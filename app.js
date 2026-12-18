@@ -77,33 +77,44 @@ document.addEventListener("DOMContentLoaded",()=>{
 
 function beep(freq,dur=0.15,type="sine"){if(!soundOn)return;try{const ctx=beep.ctx||(beep.ctx=new(window.AudioContext||window.webkitAudioContext)());const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=freq;g.gain.setValueAtTime(.18,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+dur);o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+dur);}catch(e){}}
 
-// Category intro: each topic gets its own 1.5s spotlight (5 topics, skippable).
-let introTimers=[],introFinish=null;
+// Category intro: separate slides under "Tänased teemad:". One topic
+// arrives, stays for 1 second, leaves, then the next topic arrives.
+// The CSS slide animation is 1.65s: 0.35s in, 1s held, 0.3s out.
+let introTimers=[],introFinish=null,introRun=0;
 function playCategoryIntro(categories,done){
   const finish=()=>{if(done)done();};
   if(!categories||!categories.length||window.matchMedia("(prefers-reduced-motion: reduce)").matches){finish();return;}
-  const ov=$("introOverlay"),wrap=$("introCats");
+  const ov=$("introOverlay"),wrap=$("introCats"),progress=$("introProgress");
   if(!ov||!wrap){finish();return;}
+  const run=++introRun;
   introTimers.forEach(clearTimeout);introTimers=[];
-  wrap.innerHTML=categories.map(c=>`<div class="intro-cat">${escapeHtml(c.name||c)}</div>`).join("");
+  wrap.innerHTML="";
+  if(progress)progress.textContent="";
   ov.classList.remove("hidden","intro-out");
   let finished=false;
   const end=()=>{
-    if(finished)return;finished=true;
+    if(finished||run!==introRun)return;finished=true;
     introTimers.forEach(clearTimeout);introTimers=[];introFinish=null;
     ov.classList.add("intro-out");
-    setTimeout(()=>{ov.classList.add("hidden");ov.classList.remove("intro-out");
+    introTimers.push(setTimeout(()=>{
+      if(run!==introRun)return;
+      ov.classList.add("hidden");ov.classList.remove("intro-out");
+      wrap.innerHTML="";if(progress)progress.textContent="";
       document.querySelectorAll("#board").forEach(b=>{b.classList.add("board-reveal");setTimeout(()=>b.classList.remove("board-reveal"),1100);});
-      finish();},360);
+      finish();
+    },360));
   };
   introFinish=end;
-  [...wrap.children].forEach((el,i)=>{
+  const slideMs=1650,gapMs=90,firstMs=300;
+  categories.forEach((c,i)=>{
     introTimers.push(setTimeout(()=>{
-      [...wrap.children].forEach(x=>x.classList.remove("current"));
-      el.classList.add("show","current");beep(523+i*110,.16,"triangle");
-    },300+i*1500));
+      if(finished||run!==introRun)return;
+      wrap.innerHTML=`<div class="intro-cat">${escapeHtml(c.name||c)}</div>`;
+      if(progress)progress.textContent=(i+1)+" / "+categories.length;
+      beep(523+i*110,.16,"triangle");
+    },firstMs+i*(slideMs+gapMs)));
   });
-  introTimers.push(setTimeout(end,300+categories.length*1500));
+  introTimers.push(setTimeout(end,firstMs+categories.length*slideMs+(categories.length-1)*gapMs));
 }
 window.playCategoryIntro=playCategoryIntro;
 document.addEventListener("DOMContentLoaded",()=>{
