@@ -121,9 +121,9 @@
     </label>
     <label>Level
       <select id="level">
-        <option value="pub">Pub</option>
-        <option value="league" selected>League</option>
-        <option value="pro">Pro</option>
+        <option value="pub">Pub · max 60 darts</option>
+        <option value="league" selected>League · max 30 darts</option>
+        <option value="pro">Pro · max 16 darts</option>
       </select>
     </label>
     <label>Notation
@@ -177,7 +177,7 @@
   The last dart must be a <b>double</b> or the <b>bull (50)</b> to finish on exactly 0; enter <b>0</b> for a checkout.
   Bust (below 0, exactly 1 left, or 0 without a double): the whole visit scores 0 and the score stays as it was —
   enter the same LEFT number again. Bogey numbers (159, 162, 163, 165, 166, 168, 169) cannot be finished in one visit.
-  Press <b>Enter</b> to check and to move on.
+  Levels cap the leg length (501: Pub max <b>60</b> darts, League <b>30</b>, Pro <b>16</b>; shorter starts scale down), so a leg never drags on. Press <b>Enter</b> to check and to move on.
 </footer>
 
 <script>
@@ -255,7 +255,16 @@ function scorePoint(x, y){
 /* ---------- Throw simulation: aim at a target, gaussian spread ---------- */
 function gauss(){ let u=0,v=0; while(!u)u=Math.random(); while(!v)v=Math.random();
   return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); }
-const LEVELS = { pub:{sigma:25}, league:{sigma:17}, pro:{sigma:10.5} };
+/* sigma = throw spread (mm on the board). maxDarts caps a 501 leg:
+   Pub ~60, League ~30, Pro ~16. The leg is pre-generated and re-rolled
+   until it finishes inside the cap, so every dart still lands realistically
+   (aim + spread) but a leg can never drag past the limit. */
+const LEVELS = {
+  pub:    { sigma:24,  maxDarts:60 },
+  league: { sigma:14,  maxDarts:30 },
+  pro:    { sigma:8, maxDarts:16 }
+};
+let sigmaScale = 1; // only lowered as a never-expected fallback in generateLegPlan
 let level = "league";
 
 function aimPoint(target){ // target: {num, ring:'S'|'D'|'T'|'25'|'Bull'}
@@ -269,38 +278,77 @@ function aimPoint(target){ // target: {num, ring:'S'|'D'|'T'|'25'|'Bull'}
 }
 function throwAt(target){
   const [ax, ay] = aimPoint(target);
-  const s = LEVELS[level].sigma;
+  const s = LEVELS[level].sigma * sigmaScale;
   const x = ax + gauss()*s, y = ay + gauss()*s;
   return Object.assign({x, y}, scorePoint(x, y));
 }
 const T = n => ({num:n, ring:"T"}), D = n => ({num:n, ring:"D"}),
       S = n => ({num:n, ring:"S"}), BULL = {ring:"Bull"}, OUTER = {ring:"25"};
 
-/* A sensible target for the next dart given what is left. */
+/* A sensible target for the next dart given what is left.
+   Scoring darts aim mostly at T20 (some T19/T18/bull variety by level);
+   checkout/setup darts are chosen by scoring every candidate target on
+   what an exact hit would leave: a finish in the darts remaining, a
+   preferred double (32/40/36/24/16...), and never a bust on an exact hit. */
+const TWO_DART_BOGEY = new Set([99,102,103,105,106,108,109]);
+function finishableIn(after, darts){
+  if (after <= 1) return false;
+  if (darts <= 1) return after === 50 || (after <= 40 && after % 2 === 0);
+  if (darts === 2) return after <= 110 && !TWO_DART_BOGEY.has(after);
+  return after <= 170 && !BOGEY.has(after);
+}
+const PREFERRED_DOUBLE = {32:120, 40:115, 36:105, 24:100, 16:98, 20:92,
+                          50:88, 28:85, 12:80, 8:75, 30:70, 10:65, 4:35, 2:20};
+function leaveQuality(after, dartsAfter){
+  if (dartsAfter === 1){
+    if (!finishableIn(after, 1)) return -120;
+    return PREFERRED_DOUBLE[after] || 55;
+  }
+  if (dartsAfter === 2){
+    if (!finishableIn(after, 2)) return -60;
+    return 70 + (after <= 70 ? 15 : after <= 100 ? 5 : 0);
+  }
+  return 0;
+}
 function pickTarget(left, dartsLeftInVisit){
   if (left === 50) return BULL;
   if (left <= 40 && left % 2 === 0) return D(left/2);
-  if (left <= 40) return S(1);                        // odd: single 1 leaves a double (or S of choice)
-  if (left === 41) return S(9);                       // leave D16
-  if (left <= 60) return S(left - 40) && (left-40 >= 1 && left-40 <= 20 && Math.random()<.7 ? S(left-40) : T(20));
-  if (left <= 98) return T(20);                       // treble leaves a double chance
-  if (left <= 170 && !BOGEY.has(left)){
-    // checkout territory: go the usual route
-    if (left > 130) return T(20);
-    if (left === 121) return T(20);
-    if (left === 120) return T(20);
-    if (left === 110) return T(20);
-    if (left === 100) return T(20);
-    if (left > 98)  return T(20);
+
+  // Pure scoring: mostly T20, a little variety, less of it at higher levels.
+  if (left > 170 && dartsLeftInVisit > 1){
+    const w = level === "pro"    ? [.85,.09,.03,.02,.01]
+            : level === "league" ? [.70,.16,.07,.04,.03]
+            :                      [.55,.20,.12,.08,.05];
+    const aims = [T(20), T(19), T(18), BULL, T(17)];
+    let roll = Math.random();
+    for (let i = 0; i < aims.length; i++){ if ((roll -= w[i]) < 0) return aims[i]; }
     return T(20);
   }
-  // scoring / setup
-  const roll = Math.random();
-  if (roll < .68) return T(20);
-  if (roll < .84) return T(19);
-  if (roll < .92) return T(18);
-  if (roll < .97) return BULL;
-  return T(17);
+
+  // Checkout or setup dart: score every candidate on its exact-hit leave.
+  const candidates = [];
+  for (let n = 20; n >= 10; n--) candidates.push([T(n), 3*n]);
+  candidates.push([BULL, 50], [OUTER, 25]);
+  for (let n = 20; n >= 1; n--) candidates.push([S(n), n]);
+
+  let best = T(20), bestValue = -Infinity;
+  for (const [target, score] of candidates){
+    const after = left - score;
+    if (after <= 1) continue;              // exact hit would bust — never aim there
+    let value = score * 0.6;
+    if (dartsLeftInVisit > 1){
+      if (finishableIn(after, dartsLeftInVisit - 1)) value += 140;
+      else if (after <= 170) value += 40;
+      value += leaveQuality(after, dartsLeftInVisit - 1);
+    } else {
+      // Last dart of the visit: leave a finish for next time.
+      if (finishableIn(after, 1)) value += 140 + (PREFERRED_DOUBLE[after] || 55);
+      else if (after <= 170 && !BOGEY.has(after)) value += 50;
+      if (BOGEY.has(after)) value -= 80;
+    }
+    if (value > bestValue){ bestValue = value; best = target; }
+  }
+  return best;
 }
 
 /* Generate one visit dart-by-dart under real double-out / bust rules. */
@@ -319,9 +367,49 @@ function generateVisit(leftBefore){
   return { darts, bust, checkout, visitScore, leftAfter: bust ? leftBefore : left };
 }
 
+/* Dart cap for a leg: the level maximum at 501, scaled down for 301/170
+   (with a checkout allowance, so it is not purely proportional). */
+function maxDartsFor(start){
+  const cap = LEVELS[level].maxDarts;
+  if (start >= 501) return cap;
+  return Math.max(6, Math.round(cap * (0.25 + 0.75 * start / 501)));
+}
+
+/* Pre-generate the whole leg, re-rolling until it finishes inside the cap.
+   Conditioning on leg length keeps every visit realistic while guaranteeing
+   Pub <= 60, League <= 30, Pro <= 16 darts for a 501 leg. Acceptance is
+   high at the calibrated spreads, so this normally takes 1-3 attempts. */
+function generateLegPlan(start){
+  const cap = maxDartsFor(start);
+  try {
+    for (let attempt = 0; attempt < 3000; attempt++){
+      sigmaScale = attempt < 800 ? 1 : attempt < 1600 ? 0.75 : 0.55; // fallback only
+      const visits = [];
+      let left = start, darts = 0, done = false;
+      while (!done){
+        const visit = generateVisit(left);
+        visits.push(visit);
+        darts += visit.darts.length;
+        if (darts > cap) break;
+        left = visit.leftAfter;
+        done = visit.checkout;
+      }
+      if (done) return { visits, darts, cap };
+    }
+  } finally { sigmaScale = 1; }
+  // Unreachable in practice; return an uncapped leg rather than hang.
+  const visits = []; let left = start, darts = 0;
+  while (true){
+    const visit = generateVisit(left);
+    visits.push(visit); darts += visit.darts.length; left = visit.leftAfter;
+    if (visit.checkout) return { visits, darts, cap };
+  }
+}
+
 /* ---------- Game state ---------- */
 const $ = id => document.getElementById(id);
 let startScore = 501, left = 501, visit = null, visitNo = 0;
+let legPlan = [], legCap = 30, legDarts = 0;
 let stats = { visits:0, correct:0, streak:0, bestStreak:0, points:0, darts:0, legs:0 };
 let wrongThisVisit = 0, phase = "answer"; // answer | feedback | finished
 let soundOn = false;
@@ -497,11 +585,11 @@ function addHistory(ok){
 function nextVisit(){
   phase = "answer"; wrongThisVisit = 0;
   leftBeforeVisit = left;
-  visit = generateVisit(left);
+  visit = legPlan[visitNo] || generateVisit(left);
   visitNo++;
   $("leftScore").textContent = left;
   const canOut = left <= 170 && !BOGEY.has(left);
-  $("visitLine").innerHTML = `Visit <b>${visitNo}</b> · throwing…` +
+  $("visitLine").innerHTML = `Visit <b>${visitNo}</b> · darts ${legDarts + 1}–${legDarts + visit.darts.length} of max ${legCap} · throwing…` +
     (canOut ? ` · <b>checkout possible</b>` : BOGEY.has(left) ? ` · bogey number — no finish this visit` : "");
   $("ask").textContent = "Watch the darts land…";
   $("feedback").textContent = ""; $("feedback").className = "feedback";
@@ -513,7 +601,7 @@ function nextVisit(){
     () => renderNotation(),
     () => {
       if (thisVisitNo !== visitNo || phase !== "answer") return;
-      $("visitLine").innerHTML = `Visit <b>${visitNo}</b> · ${visit.darts.length} dart${visit.darts.length>1?"s":""} thrown` +
+      $("visitLine").innerHTML = `Visit <b>${visitNo}</b> · darts ${legDarts + 1}–${legDarts + visit.darts.length} of max ${legCap}` +
         (canOut ? ` · <b>checkout possible</b>` : BOGEY.has(leftBeforeVisit) ? ` · bogey number — no finish this visit` : "");
       renderNotation();
       $("ask").textContent = "Deduct the visit. What is left?";
@@ -527,6 +615,7 @@ function nextVisit(){
 function finishVisit(ok){
   phase = visit.checkout ? "finished" : "feedback";
   stats.visits++; stats.darts += visit.darts.length; stats.points += visit.visitScore;
+  legDarts += visit.darts.length;
   if (ok){ stats.correct++; stats.streak++; stats.bestStreak = Math.max(stats.bestStreak, stats.streak); }
   else stats.streak = 0;
   if (visit.checkout) stats.legs++;
@@ -547,7 +636,7 @@ function check(){
   if (guess === visit.leftAfter){
     $("feedback").className = "feedback good";
     $("feedback").innerHTML = `✓ Correct. <span class="break">${breakdownText()}</span>` +
-      (visit.checkout ? `<br>Leg finished in ${stats.darts + visit.darts.length} darts. Accuracy ${Math.round(100*(stats.correct+1)/(stats.visits+1))}%.` : "");
+      (visit.checkout ? `<br>Leg finished in ${legDarts + visit.darts.length} darts (max ${legCap}). Accuracy ${Math.round(100*(stats.correct+1)/(stats.visits+1))}%.` : "");
     beep(880, 140);
     finishVisit(true);
   } else {
@@ -576,7 +665,9 @@ function advance(){
   else if (phase === "feedback") nextVisit();
 }
 function newLeg(){
-  left = startScore; visitNo = 0;
+  left = startScore; visitNo = 0; legDarts = 0;
+  const plan = generateLegPlan(startScore);
+  legPlan = plan.visits; legCap = plan.cap;
   $("history").innerHTML = `<li class="empty">No visits yet.</li>`;
   nextVisit();
 }
@@ -591,7 +682,7 @@ document.addEventListener("keydown", e => {
       document.activeElement !== $("answer")){ e.preventDefault(); advance(); }
 });
 $("startScore").addEventListener("change", e => { startScore = Number(e.target.value); save(); newLeg(); });
-$("level").addEventListener("change", e => { level = e.target.value; save(); });
+$("level").addEventListener("change", e => { level = e.target.value; save(); newLeg(); });
 $("notationMode").addEventListener("change", () => {
   save();
   if (visit && phase === "answer") renderNotation();
@@ -606,7 +697,8 @@ renderStats();
 newLeg();
 
 /* exposed for automated tests */
-window.__darts = { scorePoint, generateVisit, ORDER, R, BOGEY, DART_TIMING,
+window.__darts = { scorePoint, generateVisit, generateLegPlan, pickTarget,
+  maxDartsFor, LEVELS, ORDER, R, BOGEY, DART_TIMING,
   setLevel(l){ level = l; } };
 </script>
 </body>
