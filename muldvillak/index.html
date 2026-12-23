@@ -17,6 +17,7 @@ if(["studio","premium","nordic","retro"].indexOf(t)>=0)document.documentElement.
   <div class="logo">MULD<span>VILLAK</span></div>
   <div class="headbtns">
     <button id="soundBtn" title="Heli sisse/välja">Heli: sees</button>
+    <button id="voiceAutoBtn" title="Küsimus loetakse automaatselt ette (eesti keeles, kui seade toetab)" aria-pressed="false">🔊 Auto: väljas</button>
     <button id="wakeBtn" title="Ekraan püsib mängu ajal ärkvel" aria-pressed="true">☀️ Ekraan</button>
     <button id="tvBtn" title="Täisekraan / TV">Täisekraan</button>
     <button id="newBtn" title="Uus mäng">Uus mäng</button>
@@ -116,7 +117,7 @@ if(["studio","premium","nordic","retro"].indexOf(t)>=0)document.documentElement.
     </section>
 
     <details class="howto"><summary>Kuidas mängida?</summary>
-      <p>Kontrolliv mängija valib kategooria ja summa. Kõik võivad sumistada (klahvid 1–4, nupud või oma telefon). Õige vastus annab punktid ja valikuõiguse, vale vastus võtab punktid maha ja teised saavad uuesti sumistada. Kahes ruudus peitub <b>Kuldpanus</b> — valija panustab salaja. Vastamiseks on aega 36 sekundit (Kuldpanusel 45 sekundit, telefonimängus 45/60 sekundit). Lõpus on <b>Viimane küsimus</b> panustega. Kui vastus on lähedal, kuid liiga üldine (nt „Rae“ Raeapteegi asemel), palub mäng korra täpsustada. Kui mäng luges vastuse ikkagi valeks, aga sina tead, et vastasid õigesti, vajuta „Loe õigeks“ — punktid, seeria ja valikuõigus parandatakse. Üksikmängus näed edenemist, õigsust ja seeriat ning lõpus kokkuvõtet hindega. Pausinupp peatab taimeri ja peidab vihje. Mängu ajal hoiab leht ekraani ärkvel (☀️ nupp üleval; töötab brauserites, mis seda toetavad, nt Chrome Androidis).</p>
+      <p>Kontrolliv mängija valib kategooria ja summa. Kõik võivad sumistada (klahvid 1–4, nupud või oma telefon). Õige vastus annab punktid ja valikuõiguse, vale vastus võtab punktid maha ja teised saavad uuesti sumistada. Kahes ruudus peitub <b>Kuldpanus</b> — valija panustab salaja. Vastamiseks on aega 36 sekundit (Kuldpanusel 45 sekundit, telefonimängus 45/60 sekundit). Lõpus on <b>Viimane küsimus</b> panustega. Kui vastus on lähedal, kuid liiga üldine (nt „Rae“ Raeapteegi asemel), palub mäng korra täpsustada. Kui mäng luges vastuse ikkagi valeks, aga sina tead, et vastasid õigesti, vajuta „Loe õigeks“ — punktid, seeria ja valikuõigus parandatakse. Üksikmängus näed edenemist, õigsust ja seeriat ning lõpus kokkuvõtet hindega. Pausinupp peatab taimeri ja peidab vihje. 🔊 nupp loeb küsimuse ette (eesti hääl, kui seade seda toetab); üleval olev „🔊 Auto“ lülitab automaatse ettelugemise sisse/välja — ruumi-mängus loetakse ainult juhi ekraanil, telefonid vaikivad. Mängu ajal hoiab leht ekraani ärkvel (☀️ nupp üleval; töötab brauserites, mis seda toetavad, nt Chrome Androidis).</p>
     </details>
   </section>
 
@@ -148,6 +149,7 @@ if(["studio","premium","nordic","retro"].indexOf(t)>=0)document.documentElement.
     </div>
     <div id="feedback"></div>
     <div class="row center hostrow">
+      <button id="voiceBtn" title="Loe küsimus ette">🔊 Loe ette</button>
       <button id="pauseBtn">Paus</button>
       <button id="hostReveal">Näita vastust (juht)</button>
       <button id="hostRight" class="hidden">✓ Õigeks</button>
@@ -159,6 +161,7 @@ if(["studio","premium","nordic","retro"].indexOf(t)>=0)document.documentElement.
 
   <section id="finalView" class="panel hidden">
     <h2>Viimane küsimus</h2>
+    <div class="row center"><button id="finalVoiceBtn" title="Loe viimane küsimus ette">🔊 Loe ette</button></div>
     <div id="finalBody"></div>
   </section>
 

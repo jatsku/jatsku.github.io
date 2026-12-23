@@ -323,6 +323,28 @@ function renderRoom() {
         window.zoomClueIn(wrap, room.clue.wager != null ? "★" : room.clue.value);
     }
   }
+  // Voice reading: host screen only, phones stay silent. Additive
+  // display hook; buzz/room logic untouched.
+  if (window.mvVoice && R.role === "host") {
+    if (room.phase === "clue" && room.clue && room.clue.text &&
+        (room.clue.phase === "buzz" || room.clue.phase === "answer")) {
+      const vkey = room.clue.c + "-" + room.clue.r + "-" + room.clue.text;
+      if (vkey !== R.lastVoiceKey) {
+        R.lastVoiceKey = vkey;
+        window.mvVoice.auto(window.mvVoice.clueText(room.clue.catName,
+          room.clue.wager != null ? null : room.clue.value, room.clue.text));
+      }
+    } else if (room.phase === "finalAnswer" && room.final && room.final.clue) {
+      if (!R.lastVoiceFinal) {
+        R.lastVoiceFinal = true;
+        window.mvVoice.auto("Viimane küsimus. " + room.final.category + ". " + room.final.clue);
+      }
+    } else {
+      if (room.phase !== "finalAnswer") R.lastVoiceFinal = false;
+      if (room.phase !== "clue") R.lastVoiceKey = null;
+      window.mvVoice.stop();
+    }
+  }
   R.lastPhase = room.phase;
   Object.entries(saved).forEach(([id, v]) => { const i = document.getElementById(id); if (i && v) i.value = v; });
   bindRoomButtons();
@@ -344,6 +366,8 @@ function clueHtml(room) {
     return h + "</div>";
   }
   h += `<div id="clueText">${escapeHtml(clue.text || "")}</div><div id="roomTimer"></div>`;
+  if (R.role === "host" && clue.phase !== "reveal")
+    h += `<div class="row center"><button id="roomVoiceBtn" title="Loe küsimus ette (ainult juhi ekraan)">🔊 Loe ette</button></div>`;
   if (clue.phase === "buzz") {
     if (R.role === "player") {
       const excluded = clue.excluded && clue.excluded[R.uid];
@@ -388,7 +412,7 @@ function finalHtml(room) {
     if (R.role === "player" && (fin.answers || {})[R.uid] == null)
       h += `<input id="finAnswer" type="text" autocomplete="off" enterkeyhint="send" placeholder="Vastus…">
             <button class="gold" id="finAnswerBtn">Kinnita</button>`;
-    if (R.role === "host") h += `<button class="gold" id="finRevealBtn">Avalda tulemused</button>`;
+    if (R.role === "host") h += `<button id="roomFinalVoiceBtn" title="Loe viimane küsimus ette (ainult juhi ekraan)">🔊 Loe ette</button> <button class="gold" id="finRevealBtn">Avalda tulemused</button>`;
   } else if (room.phase === "finalDone") {
     const best = Math.max(...ps.map(p => p.score));
     h += `<p>Õige vastus: <b>${escapeHtml(fin.reveal || "")}</b></p>` + ps.map(p => {
@@ -422,6 +446,12 @@ function bindRoomButtons() {
     fn();
   }); };
   on("roomStart", hostStart); on("roomFinal", hostStartFinal);
+  on("roomVoiceBtn", () => { const c = R.room && R.room.clue;
+    if (c && window.mvVoice) window.mvVoice.speak(window.mvVoice.clueText(
+      c.catName, c.wager != null ? null : c.value, c.text)); });
+  on("roomFinalVoiceBtn", () => { const f = R.room && R.room.final;
+    if (f && window.mvVoice) window.mvVoice.speak(
+      "Viimane küsimus. " + f.category + ". " + f.clue); });
   on("roomBack", hostBackToBoard); on("roomRight", () => hostJudge(true));
   on("roomWrong", () => hostJudge(false));
   on("finClueBtn", hostFinalClue); on("finRevealBtn", hostFinalReveal);

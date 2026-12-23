@@ -219,6 +219,73 @@ function zoomBackToBoard(c,r,showBoard){
   finishZoomReturn();
 }
 
+// ---------- voice reading (TTS, host/solo screen only) ----------
+// Browser speechSynthesis, Estonian if the device has an et voice,
+// otherwise default voice with et-EE lang (accent may be foreign).
+// Room mode: room.js only calls these on the host screen; phones silent.
+let voiceAuto=false;
+try{voiceAuto=localStorage.getItem("muldvillakVoiceAuto")==="on";}catch(e){}
+function voiceSupported(){return "speechSynthesis" in window&&typeof SpeechSynthesisUtterance!=="undefined";}
+function pickEtVoice(){
+  if(!voiceSupported())return null;
+  const vs=window.speechSynthesis.getVoices()||[];
+  return vs.find(v=>/^et([-_]|$)/i.test(v.lang||""))||
+         vs.find(v=>/estonian|eesti/i.test(v.name||""))||null;
+}
+if(voiceSupported()&&typeof window.speechSynthesis.addEventListener==="function")
+  window.speechSynthesis.addEventListener("voiceschanged",()=>{pickEtVoice();});
+function stopVoice(){if(voiceSupported()){try{window.speechSynthesis.cancel();}catch(e){}}}
+function speakText(text){
+  if(!voiceSupported()||!text)return false;
+  stopVoice();
+  const u=new SpeechSynthesisUtterance(String(text));
+  u.lang="et-EE";u.rate=0.98;
+  const v=pickEtVoice();if(v)u.voice=v;
+  try{window.speechSynthesis.speak(u);}catch(e){return false;}
+  return true;
+}
+function clueSpeechText(catName,value,clue){
+  return (catName?catName+". ":"")+(value!=null?value+" punkti. ":"")+(clue||"");
+}
+function autoSpeak(text){if(voiceAuto)speakText(text);}
+function readCurrentClue(){
+  if(cur&&cur.phase!=="done"){
+    if(cur.phase==="wager")return speakText("Kuldpanus! "+cur.catName+". Kui palju panustad?");
+    return speakText(clueSpeechText(cur.catName,cur.wager!=null?null:cur.value,cur.clue));
+  }
+  return false;
+}
+function readFinalClue(){
+  if(board&&board.final)return speakText("Viimane küsimus. "+board.final.category+". "+board.final.clue);
+  return false;
+}
+function updateVoiceBtns(){
+  const auto=$("voiceAutoBtn");
+  if(auto){
+    auto.textContent=voiceAuto?"🔊 Auto: sees":"🔊 Auto: väljas";
+    auto.setAttribute("aria-pressed",voiceAuto?"true":"false");
+    if(!voiceSupported()){auto.disabled=true;auto.title="Ettelugemine pole selles brauseris toetatud";}
+  }
+  ["voiceBtn","finalVoiceBtn"].forEach(id=>{
+    const b=$(id);if(b&&!voiceSupported())b.classList.add("hidden");
+  });
+}
+// Shared with room.js (host screen only; additive, buzz logic untouched).
+window.mvVoice={speak:speakText,stop:stopVoice,auto:autoSpeak,
+  clueText:clueSpeechText,supported:voiceSupported};
+document.addEventListener("DOMContentLoaded",()=>{
+  const auto=$("voiceAutoBtn");
+  if(auto)auto.addEventListener("click",()=>{
+    voiceAuto=!voiceAuto;
+    try{localStorage.setItem("muldvillakVoiceAuto",voiceAuto?"on":"off");}catch(e){}
+    if(!voiceAuto)stopVoice();
+    updateVoiceBtns();
+  });
+  const vb=$("voiceBtn");if(vb)vb.addEventListener("click",readCurrentClue);
+  const fb=$("finalVoiceBtn");if(fb)fb.addEventListener("click",readFinalClue);
+  updateVoiceBtns();
+});
+
 const sndBuzz=()=>beep(880,.18,"square"),sndGood=()=>{beep(660,.15);setTimeout(()=>beep(990,.25),140)},sndBad=()=>beep(180,.35,"sawtooth"),sndDD=()=>{[523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,.22),i*150))};
 
 // Meaningful symbols (@ # % € $ + = …) are kept as separate tokens so a
@@ -297,7 +364,7 @@ $("soloBtn").addEventListener("click",()=>{
   $("playerCount").value="1";renderNames();$("name0").value=name;
   startGame([name],+$("boardSelect").value);
 });
-$("newBtn").addEventListener("click",()=>{setWakeLockWanted(false);stopTimer();if(introFinish)introFinish();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");const rv=$("roomView");if(rv)rv.classList.add("hidden");$("setup").classList.remove("hidden");});
+$("newBtn").addEventListener("click",()=>{stopVoice();setWakeLockWanted(false);stopTimer();if(introFinish)introFinish();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");const rv=$("roomView");if(rv)rv.classList.add("hidden");$("setup").classList.remove("hidden");});
 $("soundBtn").addEventListener("click",e=>{soundOn=!soundOn;e.target.textContent=soundOn?"Heli: sees":"Heli: väljas";});
 $("tvBtn").addEventListener("click",()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();});
 
@@ -347,6 +414,7 @@ $("pauseBtn").addEventListener("click",()=>{
   }else if(timerId){
     timerRemaining=Math.max(0,timerEnd-Date.now());
     clearInterval(timerId);timerId=null;timerPaused=true;
+    stopVoice();
     $("pauseBtn").textContent="▶ Jätka";$("clueText").classList.add("paused");
     $("feedback").textContent="⏸ Paus — vihje peidetud, taimer seisab.";
     $("feedback").className="";
@@ -381,9 +449,11 @@ function openClue(c,r){
       $("answeringWho").textContent="Sinu vastus ("+cur.value+" punkti):";
       $("answerArea").classList.remove("hidden");$("answerInput").value="";$("answerInput").focus();
       $("hostRight").classList.remove("hidden");$("hostWrong").classList.remove("hidden");
+      autoSpeak(clueSpeechText(cat.name,cur.value,clue));
       startTimer(36,()=>judge(false,"Aeg läbi! "));
     }else{
       renderBuzz();
+      autoSpeak(clueSpeechText(cat.name,cur.value,clue));
       startTimer(20,buzzTimeout);
     }
   }
@@ -436,10 +506,12 @@ $("submitWager").addEventListener("click",()=>{
   $("answeringWho").textContent=players[control].name+" vastab:";
   $("answerArea").classList.remove("hidden");$("answerInput").value="";$("answerInput").focus();
   $("hostRight").classList.remove("hidden");$("hostWrong").classList.remove("hidden");
+  autoSpeak(clueSpeechText(cur.catName,null,cur.clue));
   startTimer(45,()=>judge(false,"Aeg läbi! "));
 });
 function judge(correct,prefix=""){
   if(!cur||cur.phase!=="answer")return;
+  stopVoice();
   if(cur.lastAnswer==null)cur.lastAnswer=$("answerInput").value.trim();
   stopTimer();const i=cur.buzzed,amt=cur.wager??cur.value,streakBefore=stats.streak;
   stats.answered++;
@@ -468,17 +540,18 @@ function judge(correct,prefix=""){
   }
 }
 function finishClue(msg,good){
-  stopTimer();cur.phase="done";used.add(cur.c+"-"+cur.r);
+  stopVoice();stopTimer();cur.phase="done";used.add(cur.c+"-"+cur.r);
   $("buzzArea").innerHTML="";$("answerArea").classList.add("hidden");$("wagerArea").classList.add("hidden");
   $("feedback").textContent=msg;$("feedback").className=(good?"good":(good===false?"bad":""))+" pop";
   $("overrideBtn").classList.toggle("hidden",!(cur&&cur.overrideAvailable));
   $("backBtn").classList.remove("hidden");if(!cur||!cur.overrideAvailable)$("backBtn").focus();
 }
 $("backBtn").addEventListener("click",()=>{
+  stopVoice();
   const c=cur?cur.c:0,r=cur?cur.r:0;
   zoomBackToBoard(c,r,()=>{cur=null;$("clueView").classList.add("hidden");$("game").classList.remove("hidden");renderBoard();});
 });
-$("hostReveal").addEventListener("click",()=>{if(cur)$("feedback").textContent="Vastus: "+cur.answer;});
+$("hostReveal").addEventListener("click",()=>{stopVoice();if(cur)$("feedback").textContent="Vastus: "+cur.answer;});
 $("hostRight").addEventListener("click",()=>{if(cur)cur.lastAnswer=$("answerInput").value.trim();judge(true);});
 $("hostWrong").addEventListener("click",()=>{if(cur)cur.lastAnswer=$("answerInput").value.trim();judge(false);});
 $("overrideBtn").addEventListener("click",()=>{
@@ -499,7 +572,7 @@ document.addEventListener("keydown",e=>{
 $("finalBtn").addEventListener("click",startFinal);
 let finalState=null;
 function startFinal(){
-  stopTimer();cur=null;
+  stopVoice();stopTimer();cur=null;
   $("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.remove("hidden");
   finalState={step:"wager",idx:0,wagers:players.map(()=>0),answers:players.map(()=>"")};
   renderFinalWager();
@@ -523,6 +596,7 @@ function renderFinalWager(){
 function renderFinalAnswer(){
   const f=board.final,i=finalState.idx;
   if(i>=players.length)return renderFinalResults();
+  if(i===0)autoSpeak("Viimane küsimus. "+f.category+". "+f.clue);
   $("finalBody").innerHTML=`<p><b>${f.category}</b></p><div id="clueText">${f.clue}</div>
     <p>${escapeHtml(players[i].name)}, kirjuta vastus salaja:</p>
     <input id="fa" type="text" autocomplete="off" placeholder="Vastus…" enterkeyhint="send"> <button class="gold" id="faBtn">Kinnita</button>`;
@@ -539,6 +613,7 @@ function soloGrade(acc,score){
   return "🌱 Harjutamine teeb meistriks!";
 }
 function renderFinalResults(){
+  stopVoice();
   setWakeLockWanted(false); // game over; play-again startGame reacquires
   const f=board.final;
   let rows=players.map((p,i)=>{
