@@ -218,3 +218,12 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:14px}
   .panel{padding:20px 14px}
 }
 @media(max-width:420px){.theme-grid{grid-template-columns:1fr}}
+
+/* voice settings panel (square, practical) */
+#voicePanel{display:flex;flex-wrap:wrap;gap:14px;align-items:end;max-width:1240px;margin:0 auto;padding:12px 22px;border-top:1.5px solid var(--border);border-bottom:1.5px solid var(--border)}
+#voicePanel label{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+#voicePanel select{border-radius:2px;font-size:15px;padding:8px 10px;max-width:min(420px,88vw)}
+#voicePanel input[type=range]{width:150px;accent-color:var(--accent)}
+#voicePanel button{border-radius:2px;padding:8px 13px;font-size:14px}
+#voiceNoEt{flex-basis:100%;margin:0;font-size:14px;opacity:.85}
+@media(max-width:640px){#voicePanel{padding:12px 14px}#voicePanel label{flex-basis:100%}#voicePanel input[type=range]{width:min(320px,80vw)}}

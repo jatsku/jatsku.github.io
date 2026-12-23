@@ -220,27 +220,42 @@ function zoomBackToBoard(c,r,showBoard){
 }
 
 // ---------- voice reading (TTS, host/solo screen only) ----------
-// Browser speechSynthesis, Estonian if the device has an et voice,
-// otherwise default voice with et-EE lang (accent may be foreign).
+// Browser speechSynthesis. Voice picker + speed/pitch saved in
+// localStorage; Estonian voices listed first. If the saved voice is
+// gone, fall back to an et voice, else default voice with et-EE lang
+// (accent may be foreign — "roaster" mode).
 // Room mode: room.js only calls these on the host screen; phones silent.
-let voiceAuto=false;
-try{voiceAuto=localStorage.getItem("muldvillakVoiceAuto")==="on";}catch(e){}
+let voiceAuto=false,voiceRate=1,voicePitch=1,voiceChoice="";
+try{voiceAuto=localStorage.getItem("muldvillakVoiceAuto")==="on";
+  voiceRate=parseFloat(localStorage.getItem("muldvillakVoiceRate"))||1;
+  voicePitch=parseFloat(localStorage.getItem("muldvillakVoicePitch"))||1;
+  voiceChoice=localStorage.getItem("muldvillakVoiceChoice")||"";}catch(e){}
+voiceRate=Math.min(1.3,Math.max(0.7,voiceRate));
+voicePitch=Math.min(1.2,Math.max(0.8,voicePitch));
 function voiceSupported(){return "speechSynthesis" in window&&typeof SpeechSynthesisUtterance!=="undefined";}
-function pickEtVoice(){
-  if(!voiceSupported())return null;
-  const vs=window.speechSynthesis.getVoices()||[];
-  return vs.find(v=>/^et([-_]|$)/i.test(v.lang||""))||
-         vs.find(v=>/estonian|eesti/i.test(v.name||""))||null;
+function isEtVoice(v){return /^et([-_]|$)/i.test(v.lang||"")||/estonian|eesti/i.test(v.name||"");}
+function allVoices(){
+  if(!voiceSupported())return [];
+  const vs=(window.speechSynthesis.getVoices()||[]).slice();
+  vs.sort((a,b)=>(isEtVoice(b)-isEtVoice(a))||String(a.name).localeCompare(String(b.name)));
+  return vs;
 }
-if(voiceSupported()&&typeof window.speechSynthesis.addEventListener==="function")
-  window.speechSynthesis.addEventListener("voiceschanged",()=>{pickEtVoice();});
+function pickEtVoice(){return allVoices().find(isEtVoice)||null;}
+function chosenVoice(){
+  const vs=allVoices();
+  if(voiceChoice){
+    const hit=vs.find(v=>(v.voiceURI||v.name)===voiceChoice)||vs.find(v=>v.name===voiceChoice);
+    if(hit)return hit;
+  }
+  return vs.find(isEtVoice)||null;
+}
 function stopVoice(){if(voiceSupported()){try{window.speechSynthesis.cancel();}catch(e){}}}
 function speakText(text){
   if(!voiceSupported()||!text)return false;
   stopVoice();
   const u=new SpeechSynthesisUtterance(String(text));
-  u.lang="et-EE";u.rate=0.98;
-  const v=pickEtVoice();if(v)u.voice=v;
+  u.lang="et-EE";u.rate=voiceRate;u.pitch=voicePitch;
+  const v=chosenVoice();if(v)u.voice=v;
   try{window.speechSynthesis.speak(u);}catch(e){return false;}
   return true;
 }
@@ -259,6 +274,23 @@ function readFinalClue(){
   if(board&&board.final)return speakText("Viimane küsimus. "+board.final.category+". "+board.final.clue);
   return false;
 }
+function populateVoicePicker(){
+  const sel=$("voiceSelect");if(!sel)return;
+  const vs=allVoices(),cur=chosenVoice();
+  sel.innerHTML="";
+  if(!vs.length){
+    const o=document.createElement("option");o.value="";o.textContent="Hääli ei leitud (brauser ei toeta?)";sel.appendChild(o);
+  }
+  vs.forEach(v=>{
+    const o=document.createElement("option");
+    o.value=v.voiceURI||v.name;
+    o.textContent=(isEtVoice(v)?"★ Eesti: ":"")+v.name+" ("+(v.lang||"?")+")";
+    if(cur&&(v.voiceURI||v.name)===(cur.voiceURI||cur.name))o.selected=true;
+    sel.appendChild(o);
+  });
+  const warn=$("voiceNoEt");
+  if(warn)warn.classList.toggle("hidden",vs.some(isEtVoice));
+}
 function updateVoiceBtns(){
   const auto=$("voiceAutoBtn");
   if(auto){
@@ -269,7 +301,17 @@ function updateVoiceBtns(){
   ["voiceBtn","finalVoiceBtn"].forEach(id=>{
     const b=$(id);if(b&&!voiceSupported())b.classList.add("hidden");
   });
+  const sb=$("voiceSettingsBtn");
+  if(sb&&!voiceSupported())sb.classList.add("hidden");
+  const rate=$("voiceRate"),pitch=$("voicePitch");
+  if(rate)rate.value=voiceRate;
+  if(pitch)pitch.value=voicePitch;
+  const rv=$("voiceRateVal"),pv=$("voicePitchVal");
+  if(rv)rv.textContent=voiceRate.toFixed(2)+"×";
+  if(pv)pv.textContent=voicePitch.toFixed(2);
 }
+if(voiceSupported()&&typeof window.speechSynthesis.addEventListener==="function")
+  window.speechSynthesis.addEventListener("voiceschanged",()=>{populateVoicePicker();});
 // Shared with room.js (host screen only; additive, buzz logic untouched).
 window.mvVoice={speak:speakText,stop:stopVoice,auto:autoSpeak,
   clueText:clueSpeechText,supported:voiceSupported};
@@ -281,8 +323,34 @@ document.addEventListener("DOMContentLoaded",()=>{
     if(!voiceAuto)stopVoice();
     updateVoiceBtns();
   });
+  const sb=$("voiceSettingsBtn"),panel=$("voicePanel");
+  if(sb&&panel)sb.addEventListener("click",()=>{
+    const open=panel.classList.toggle("hidden")===false;
+    sb.setAttribute("aria-expanded",open?"true":"false");
+    if(open)populateVoicePicker();
+  });
+  const sel=$("voiceSelect");
+  if(sel)sel.addEventListener("change",()=>{
+    voiceChoice=sel.value;
+    try{localStorage.setItem("muldvillakVoiceChoice",voiceChoice);}catch(e){}
+  });
+  const rate=$("voiceRate");
+  if(rate)rate.addEventListener("input",()=>{
+    voiceRate=Math.min(1.3,Math.max(0.7,parseFloat(rate.value)||1));
+    try{localStorage.setItem("muldvillakVoiceRate",String(voiceRate));}catch(e){}
+    updateVoiceBtns();
+  });
+  const pitch=$("voicePitch");
+  if(pitch)pitch.addEventListener("input",()=>{
+    voicePitch=Math.min(1.2,Math.max(0.8,parseFloat(pitch.value)||1));
+    try{localStorage.setItem("muldvillakVoicePitch",String(voicePitch));}catch(e){}
+    updateVoiceBtns();
+  });
+  const tb=$("voiceTestBtn");
+  if(tb)tb.addEventListener("click",()=>speakText("Tere tulemast MuldVillakusse. Eesti, kolmsada punkti. Kes on see?"));
   const vb=$("voiceBtn");if(vb)vb.addEventListener("click",readCurrentClue);
   const fb=$("finalVoiceBtn");if(fb)fb.addEventListener("click",readFinalClue);
+  populateVoicePicker();
   updateVoiceBtns();
 });
 

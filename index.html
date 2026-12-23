@@ -18,11 +18,25 @@ if(["studio","premium","nordic","retro"].indexOf(t)>=0)document.documentElement.
   <div class="headbtns">
     <button id="soundBtn" title="Heli sisse/välja">Heli: sees</button>
     <button id="voiceAutoBtn" title="Küsimus loetakse automaatselt ette (eesti keeles, kui seade toetab)" aria-pressed="false">🔊 Auto: väljas</button>
+    <button id="voiceSettingsBtn" title="Vali ettelugeja hääl ja kiirus" aria-expanded="false">🎙 Hääl</button>
     <button id="wakeBtn" title="Ekraan püsib mängu ajal ärkvel" aria-pressed="true">☀️ Ekraan</button>
     <button id="tvBtn" title="Täisekraan / TV">Täisekraan</button>
     <button id="newBtn" title="Uus mäng">Uus mäng</button>
   </div>
 </header>
+<div id="voicePanel" class="hidden" aria-label="Ettelugemise seaded">
+  <label>Hääl
+    <select id="voiceSelect" aria-label="Ettelugeja hääl"></select>
+  </label>
+  <label>Kiirus <span id="voiceRateVal">1.00×</span>
+    <input id="voiceRate" type="range" min="0.7" max="1.3" step="0.05" value="1" aria-label="Ettelugemise kiirus">
+  </label>
+  <label>Toon <span id="voicePitchVal">1.00</span>
+    <input id="voicePitch" type="range" min="0.8" max="1.2" step="0.05" value="1" aria-label="Ettelugemise toon">
+  </label>
+  <button id="voiceTestBtn" type="button">▶ Testi häält</button>
+  <p id="voiceNoEt" class="hidden">⚠ Selles seadmes pole eesti häält — vali kõige vähem naljakas. Windowsis: Seaded → Aeg ja keel → Kõne → Lisa hääli → eesti keel.</p>
+</div>
 
 <div id="introOverlay" class="hidden" role="dialog" aria-label="Tänased teemad">
   <div class="intro-title">Tänased teemad:</div>
@@ -117,7 +131,7 @@ if(["studio","premium","nordic","retro"].indexOf(t)>=0)document.documentElement.
     </section>
 
     <details class="howto"><summary>Kuidas mängida?</summary>
-      <p>Kontrolliv mängija valib kategooria ja summa. Kõik võivad sumistada (klahvid 1–4, nupud või oma telefon). Õige vastus annab punktid ja valikuõiguse, vale vastus võtab punktid maha ja teised saavad uuesti sumistada. Kahes ruudus peitub <b>Kuldpanus</b> — valija panustab salaja. Vastamiseks on aega 36 sekundit (Kuldpanusel 45 sekundit, telefonimängus 45/60 sekundit). Lõpus on <b>Viimane küsimus</b> panustega. Kui vastus on lähedal, kuid liiga üldine (nt „Rae“ Raeapteegi asemel), palub mäng korra täpsustada. Kui mäng luges vastuse ikkagi valeks, aga sina tead, et vastasid õigesti, vajuta „Loe õigeks“ — punktid, seeria ja valikuõigus parandatakse. Üksikmängus näed edenemist, õigsust ja seeriat ning lõpus kokkuvõtet hindega. Pausinupp peatab taimeri ja peidab vihje. 🔊 nupp loeb küsimuse ette (eesti hääl, kui seade seda toetab); üleval olev „🔊 Auto“ lülitab automaatse ettelugemise sisse/välja — ruumi-mängus loetakse ainult juhi ekraanil, telefonid vaikivad. Mängu ajal hoiab leht ekraani ärkvel (☀️ nupp üleval; töötab brauserites, mis seda toetavad, nt Chrome Androidis).</p>
+      <p>Kontrolliv mängija valib kategooria ja summa. Kõik võivad sumistada (klahvid 1–4, nupud või oma telefon). Õige vastus annab punktid ja valikuõiguse, vale vastus võtab punktid maha ja teised saavad uuesti sumistada. Kahes ruudus peitub <b>Kuldpanus</b> — valija panustab salaja. Vastamiseks on aega 36 sekundit (Kuldpanusel 45 sekundit, telefonimängus 45/60 sekundit). Lõpus on <b>Viimane küsimus</b> panustega. Kui vastus on lähedal, kuid liiga üldine (nt „Rae“ Raeapteegi asemel), palub mäng korra täpsustada. Kui mäng luges vastuse ikkagi valeks, aga sina tead, et vastasid õigesti, vajuta „Loe õigeks“ — punktid, seeria ja valikuõigus parandatakse. Üksikmängus näed edenemist, õigsust ja seeriat ning lõpus kokkuvõtet hindega. Pausinupp peatab taimeri ja peidab vihje. 🔊 nupp loeb küsimuse ette (eesti hääl, kui seade seda toetab); üleval olev „🔊 Auto“ lülitab automaatse ettelugemise sisse/välja ja „🎙 Hääl“ alt saad valida hääle ning kiiruse — ruumi-mängus loetakse ainult juhi ekraanil, telefonid vaikivad. Mängu ajal hoiab leht ekraani ärkvel (☀️ nupp üleval; töötab brauserites, mis seda toetavad, nt Chrome Androidis).</p>
     </details>
   </section>
 
