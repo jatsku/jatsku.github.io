@@ -502,4 +502,12 @@ if (params.get("room")) {
   document.getElementById("joinName").focus();
 }
 if (!cfgReady()) roomMsg("Ruumi-mäng ootab Firebase seadistust (vt README). Üksikmäng töötab.");
+// Additive hook for the global scoreboard (app.js): share the same Firebase
+// app + anonymous auth as rooms. Room/buzz logic above is unchanged.
+window.MuldVillakFirebase = {
+  init: initFirebase,
+  uid: () => R.uid,
+  db: () => firebase.database(),
+  serverTimestamp: () => firebase.database.ServerValue.TIMESTAMP
+};
 }

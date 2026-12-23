@@ -16,7 +16,8 @@ function bindEnterSubmit(input,button){
 window.bindEnterSubmit=bindEnterSubmit;
 const VALUES=[100,200,300,400,500];
 let players=[],control=0,board=null,boardIdx=-1,used=new Set(),dailyDoubles=new Set(),soundOn=true;
-let stats={answered:0,correct:0,streak:0,best:0},finalCounted=false;
+let stats={answered:0,correct:0,streak:0,best:0},finalCounted=false,scoreboardRecorded=false,lastScoreboardId=null;
+let gameStartedAt=0,currentGameId=null;
 let cur=null; // {cat,row,value,clue,answer,alts,phase,buzzed,excluded:Set,wager}
 let timerId=null,timerEnd=0,timerTotal=0,pendingScorePop=null,timerCb=null,timerPaused=false,timerRemaining=0;
 
@@ -444,6 +445,129 @@ $("playerCount").addEventListener("change",renderNames);renderNames();
   const solo=$("soloName");if(solo){solo.value=saved;bindEnterSubmit(solo,"soloBtn");solo.addEventListener("change",()=>rememberPlayerName(solo.value));}
   const join=$("joinName");if(join){if(saved&&!join.value)join.value=saved;join.addEventListener("change",()=>rememberPlayerName(join.value));}
 })();
+
+// ---------- local scoreboard (best solo scores, one full board) ----------
+// Sander 2026-12-23: "who score best with one table". Local only for now
+// (this device, localStorage) — a global leaderboard needs abuse/moderation
+// thought first. Entry is added once, only when a solo game truly ends
+// (final results), never on pause/quit/abandon.
+const SCOREBOARD_KEY="muldvillakScoreboard",SCOREBOARD_MAX=10;
+function loadScoreboard(){
+  try{
+    const raw=JSON.parse(localStorage.getItem(SCOREBOARD_KEY)||"[]");
+    if(!Array.isArray(raw))return [];
+    return raw.filter(e=>e&&typeof e.score==="number"&&isFinite(e.score))
+      .map(e=>({id:String(e.id||""),name:cleanPlayerName(e.name,"Mängija"),score:Math.round(e.score),
+        date:String(e.date||""),acc:(typeof e.acc==="number"&&isFinite(e.acc))?Math.round(e.acc):null}))
+      .sort((a,b)=>b.score-a.score||((b.acc||0)-(a.acc||0))||String(a.date).localeCompare(String(b.date)))
+      .slice(0,SCOREBOARD_MAX);
+  }catch(e){return [];}
+}
+function scoreboardHtml(highlightId){
+  const rows=loadScoreboard();
+  if(!rows.length)return `<p class="scoreboard-empty">Edetabel on veel tühi — mängi üksikmäng lõpuni ja saa esimeseks! 🏆</p>`;
+  const fmtDate=iso=>{const d=new Date(iso);return isNaN(d)?"—":d.toLocaleDateString("et-EE");};
+  return `<table class="scoreboard-table"><thead><tr><th>#</th><th>Nimi</th><th>Punktid</th><th>Täpsus</th><th>Kuupäev</th></tr></thead><tbody>`+
+    rows.map((e,i)=>`<tr${highlightId&&e.id===highlightId?' class="sb-new"':""}><td class="rank">${i+1}.</td><td>${escapeHtml(e.name)}</td><td class="sb-score">${e.score}</td><td>${e.acc==null?"—":e.acc+"%"}</td><td>${fmtDate(e.date)}</td></tr>`).join("")+
+    `</tbody></table>`;
+}
+function renderScoreboard(){
+  const el=$("scoreboardBody");if(el)el.innerHTML=scoreboardHtml(lastScoreboardId);
+  const btn=$("clearScoreboardBtn");if(btn)btn.classList.toggle("hidden",!loadScoreboard().length);
+}
+function recordScoreboardEntry(name,score,acc){
+  if(scoreboardRecorded)return null; // once per finished game, re-render safe
+  scoreboardRecorded=true;
+  const entry={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),
+    name:cleanPlayerName(name,"Mängija"),score:Math.round(score),
+    date:new Date().toISOString(),acc:(typeof acc==="number"&&isFinite(acc))?Math.round(acc):null};
+  const rows=loadScoreboard();rows.push(entry);
+  rows.sort((a,b)=>b.score-a.score||((b.acc||0)-(a.acc||0))||String(a.date).localeCompare(String(b.date)));
+  try{localStorage.setItem(SCOREBOARD_KEY,JSON.stringify(rows.slice(0,SCOREBOARD_MAX)));}catch(e){}
+  lastScoreboardId=entry.id;
+  renderScoreboard();
+  return entry;
+}
+(function initScoreboard(){
+  renderScoreboard();
+  const btn=$("clearScoreboardBtn");
+  if(btn)btn.addEventListener("click",()=>{
+    if(!loadScoreboard().length)return;
+    if(window.confirm&&!window.confirm("Tühjendada edetabel sellel seadmel?"))return;
+    try{localStorage.removeItem(SCOREBOARD_KEY);}catch(e){}
+    lastScoreboardId=null;renderScoreboard();
+  });
+})();
+
+// ---------- global scoreboard + anti-cheat ----------
+// Honest limit: a pure client game can never be fully cheat-proof without
+// server-side game logic. These layers (mirrored in database.rules.json
+// .validate rules, so bypassing this JS still hits them) stop casual fakes:
+// full board only, theoretical score bounds, count/accuracy consistency,
+// minimum plausible duration, one submission per game id, server timestamp,
+// auth account at least as old as the game, name filter, no edit/delete.
+const SCORE_MIN=-10000,SCORE_MAX=60000,MIN_GAME_SEC=75,MAX_GAME_SEC=4*3600;
+function validScoreName(name){
+  const s=String(name||"").trim();
+  return s.length>=1&&s.length<=24&&/^[A-Za-zÀ-ÖØ-öø-ÿĀ-ž0-9 _.\-']+$/.test(s)
+    &&!/https?|www\.|\.ee\b|\.com\b/i.test(s);
+}
+function validateScoreSubmission(e){
+  if(!e||typeof e!=="object")return false;
+  if(!validScoreName(e.name))return false;
+  if(!Number.isInteger(e.score)||e.score<SCORE_MIN||e.score>SCORE_MAX)return false;
+  if(e.cells!==25)return false; // one full board only
+  if(!Number.isInteger(e.answered)||e.answered<1||e.answered>26)return false;
+  if(!Number.isInteger(e.correct)||e.correct<0||e.correct>e.answered)return false;
+  if(!Number.isInteger(e.acc)||e.acc<0||e.acc>100)return false;
+  if(Math.abs(e.acc-Math.round(e.correct/e.answered*100))>1)return false;
+  if(e.correct===0&&e.score>0)return false;
+  if(e.correct===e.answered&&e.score<=0)return false;
+  if(!Number.isInteger(e.durationSec)||e.durationSec<MIN_GAME_SEC||e.durationSec>MAX_GAME_SEC)return false;
+  if(!Number.isInteger(e.boardIdx)||e.boardIdx<0||e.boardIdx>=BOARDS.length)return false;
+  return true;
+}
+let globalSubmittedGameId=null;
+async function submitGlobalScore(entry){
+  if(!validateScoreSubmission(entry))return false;
+  if(globalSubmittedGameId===currentGameId)return false; // one per game
+  const fb=window.MuldVillakFirebase;
+  if(!fb||!currentGameId)return false;
+  try{
+    await fb.init();
+    const uid=fb.uid();if(!uid)return false;
+    globalSubmittedGameId=currentGameId;
+    await fb.db().ref("scores/"+currentGameId).set({
+      name:entry.name,score:entry.score,acc:entry.acc,correct:entry.correct,
+      answered:entry.answered,cells:entry.cells,durationSec:entry.durationSec,
+      boardIdx:entry.boardIdx,uid:uid,ts:fb.serverTimestamp()});
+    renderGlobalScoreboard();
+    return true;
+  }catch(err){return false;} // rules not deployed yet / offline: local board still counts
+}
+function globalScoreboardHtml(rows){
+  if(!rows.length)return `<p class="scoreboard-empty">Üldine edetabel on veel tühi — ole esimene! 🌍</p>`;
+  const fmtDate=ts=>{const d=new Date(ts);return isNaN(d)?"—":d.toLocaleDateString("et-EE");};
+  return `<table class="scoreboard-table"><thead><tr><th>#</th><th>Nimi</th><th>Punktid</th><th>Täpsus</th><th>Kuupäev</th></tr></thead><tbody>`+
+    rows.map((e,i)=>`<tr><td class="rank">${i+1}.</td><td>${escapeHtml(cleanPlayerName(e.name,"Mängija"))}</td><td class="sb-score">${Math.round(e.score)}</td><td>${typeof e.acc==="number"?Math.round(e.acc)+"%":"—"}</td><td>${fmtDate(e.ts)}</td></tr>`).join("")+
+    `</tbody></table>`;
+}
+async function renderGlobalScoreboard(){
+  const el=$("globalScoreboardBody");if(!el)return;
+  const fb=window.MuldVillakFirebase;
+  if(!fb){el.innerHTML=`<p class="scoreboard-empty">Üldine edetabel avaneb varsti.</p>`;return;}
+  try{
+    await fb.init();
+    const snap=await fb.db().ref("scores").orderByChild("score").limitToLast(SCOREBOARD_MAX).once("value");
+    const rows=[];
+    snap.forEach(child=>{const v=child.val();if(v&&typeof v.score==="number")rows.push(v);});
+    rows.sort((a,b)=>b.score-a.score);
+    el.innerHTML=globalScoreboardHtml(rows.slice(0,SCOREBOARD_MAX));
+  }catch(err){
+    el.innerHTML=`<p class="scoreboard-empty">Üldine edetabel avaneb varsti.</p>`;
+  }
+}
+window.addEventListener("load",()=>renderGlobalScoreboard());
 BOARDS.forEach((b,i)=>{const o=document.createElement("option");o.value=i;o.textContent="Laud "+(i+1)+" — "+b.categories.map(c=>c.name).join(", ");$("boardSelect").appendChild(o);});
 
 function startGame(names,bi){
@@ -452,7 +576,12 @@ function startGame(names,bi){
     do{bi=Math.floor(Math.random()*BOARDS.length);}while(BOARDS.length>1&&bi===boardIdx);
   }else if(bi<0)bi=Math.floor(Math.random()*BOARDS.length);
   boardIdx=bi;board=BOARDS[bi];used=new Set();control=0;
-  stats={answered:0,correct:0,streak:0,best:0};finalCounted=false;
+  stats={answered:0,correct:0,streak:0,best:0};finalCounted=false;scoreboardRecorded=false;lastScoreboardId=null;
+  gameStartedAt=Date.now();
+  currentGameId="g"+Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+  // Warm up anonymous Firebase auth at solo start (anti-cheat: submission
+  // rules require the auth account to be at least as old as the game).
+  if(players.length===1&&window.MuldVillakFirebase)window.MuldVillakFirebase.init().catch(()=>{});
   dailyDoubles=new Set();while(dailyDoubles.size<2)dailyDoubles.add(Math.floor(Math.random()*5)+"-"+Math.floor(Math.random()*5));
   $("setup").classList.add("hidden");$("finalView").classList.add("hidden");$("clueView").classList.add("hidden");$("game").classList.remove("hidden");
   setWakeLockWanted(true);renderBoard();playCategoryIntro(board.categories);
@@ -469,7 +598,7 @@ $("soloBtn").addEventListener("click",()=>{
   rememberPlayerName(name==="Mängija"?"":name);
   startGame([name],+$("boardSelect").value);
 });
-$("newBtn").addEventListener("click",()=>{stopVoice();setWakeLockWanted(false);stopTimer();if(introFinish)introFinish();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");const rv=$("roomView");if(rv)rv.classList.add("hidden");$("setup").classList.remove("hidden");});
+$("newBtn").addEventListener("click",()=>{stopVoice();setWakeLockWanted(false);stopTimer();if(introFinish)introFinish();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");const rv=$("roomView");if(rv)rv.classList.add("hidden");$("setup").classList.remove("hidden");renderScoreboard();});
 $("soundBtn").addEventListener("click",e=>{soundOn=!soundOn;e.target.textContent=soundOn?"Heli: sees":"Heli: väljas";});
 $("tvBtn").addEventListener("click",()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();});
 
@@ -736,9 +865,17 @@ function renderFinalResults(){
   let summary="";
   if(players.length===1){
     const acc=stats.answered?Math.round(stats.correct/stats.answered*100):0;
+    const fullBoard=used.size>=25;
+    if(fullBoard){
+      recordScoreboardEntry(players[0].name,players[0].score,acc); // once; re-render safe
+      submitGlobalScore({name:players[0].name,score:players[0].score,acc:acc,
+        correct:stats.correct,answered:stats.answered,cells:used.size,
+        durationSec:Math.round((Date.now()-gameStartedAt)/1000),boardIdx:boardIdx});
+    }
     summary=`<p class="grade">${escapeHtml(players[0].name)} — ${soloGrade(acc,players[0].score)}</p>
       <p class="summary">🎯 Õiged <b>${stats.correct}/${stats.answered}</b> (${acc}%) · 🔥 Parim seeria <b>${stats.best}</b><br>
-      ${escapeHtml(players[0].name)}: lõppskoor <b>${players[0].score}</b> punkti · mängitud ruute ${used.size}/25</p>`;
+      ${escapeHtml(players[0].name)}: lõppskoor <b>${players[0].score}</b> punkti · mängitud ruute ${used.size}/25${fullBoard?"":"<br>Edetabelisse läheb ainult täis laud (25/25)."}</p>
+      <div class="final-scoreboard"><h3>🏆 Edetabel</h3>${scoreboardHtml(lastScoreboardId)}</div>`;
   }else{
     summary=`<p class="winner">🏆 Võitja: ${escapeHtml(winners)} (${best} punkti)</p>`;
   }

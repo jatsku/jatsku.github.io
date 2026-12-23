@@ -1,1 +1,90 @@
-{"rules":{"rooms":{"$code":{".read":"auth != null",".write":"auth != null && (!data.exists() && newData.child('hostUid').val() === auth.uid || data.child('hostUid').val() === auth.uid)","clue":{"answerText":{".write":"auth != null && root.child('rooms').child($code).child('clue').child('buzz').child('uid').val() === auth.uid"},"buzz":{".write":"auth != null && !data.exists() && newData.child('uid').val() === auth.uid && root.child('rooms').child($code).child('clue').child('phase').val() === 'buzz' && now >= root.child('rooms').child($code).child('clue').child('armedAt').val() && !root.child('rooms').child($code).child('clue').child('excluded').hasChild(auth.uid)"},"wager":{".write":"auth != null && root.child('rooms').child($code).child('controlUid').val() === auth.uid && root.child('rooms').child($code).child('clue').child('phase').val() === 'wager'"}},"final":{"answers":{"$uid":{".write":"auth != null && auth.uid === $uid"}},"wagers":{"$uid":{".write":"auth != null && auth.uid === $uid"}}},"pickRequest":{".write":"auth != null && newData.child('uid').val() === auth.uid && root.child('rooms').child($code).child('controlUid').val() === auth.uid"},"players":{"$uid":{".write":"auth != null && auth.uid === $uid && (!data.exists() || data.child('score').val() === newData.child('score').val())","name":{".validate":"newData.isString() && newData.val().length > 0 && newData.val().length <= 24"},"score":{".validate":"newData.isNumber()"}}}}}}}
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() && newData.child('hostUid').val() === auth.uid || data.child('hostUid').val() === auth.uid)",
+        "clue": {
+          "answerText": {
+            ".write": "auth != null && root.child('rooms').child($code).child('clue').child('buzz').child('uid').val() === auth.uid"
+          },
+          "buzz": {
+            ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid && root.child('rooms').child($code).child('clue').child('phase').val() === 'buzz' && now >= root.child('rooms').child($code).child('clue').child('armedAt').val() && !root.child('rooms').child($code).child('clue').child('excluded').hasChild(auth.uid)"
+          },
+          "wager": {
+            ".write": "auth != null && root.child('rooms').child($code).child('controlUid').val() === auth.uid && root.child('rooms').child($code).child('clue').child('phase').val() === 'wager'"
+          }
+        },
+        "final": {
+          "answers": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid"
+            }
+          },
+          "wagers": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid"
+            }
+          }
+        },
+        "pickRequest": {
+          ".write": "auth != null && newData.child('uid').val() === auth.uid && root.child('rooms').child($code).child('controlUid').val() === auth.uid"
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && (!data.exists() || data.child('score').val() === newData.child('score').val())",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24"
+            },
+            "score": {
+              ".validate": "newData.isNumber()"
+            }
+          }
+        }
+      }
+    },
+    "scores": {
+      ".read": "auth != null",
+      ".indexOn": [
+        "score"
+      ],
+      "$gameId": {
+        ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid",
+        ".validate": "newData.hasChildren(['name','score','acc','correct','answered','cells','durationSec','boardIdx','uid','ts']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 24 && newData.child('name').val().matches(/^[A-Za-z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u00FF\\u0100-\\u017E0-9 _.\\-']+$/) && newData.child('score').isNumber() && newData.child('score').val() >= -10000 && newData.child('score').val() <= 60000 && newData.child('cells').val() === 25 && newData.child('answered').isNumber() && newData.child('answered').val() >= 1 && newData.child('answered').val() <= 26 && newData.child('correct').isNumber() && newData.child('correct').val() >= 0 && newData.child('correct').val() <= newData.child('answered').val() && newData.child('acc').isNumber() && newData.child('acc').val() >= 0 && newData.child('acc').val() <= 100 && newData.child('durationSec').isNumber() && newData.child('durationSec').val() >= 75 && newData.child('durationSec').val() <= 14400 && newData.child('boardIdx').isNumber() && newData.child('boardIdx').val() >= 0 && newData.child('boardIdx').val() < 30 && newData.child('uid').val() === auth.uid && newData.child('ts').isNumber() && newData.child('ts').val() <= now && newData.child('ts').val() >= now - 300000 && auth.token.auth_time * 1000 <= now - newData.child('durationSec').val() * 1000 + 60000 && newData.child('score').val() % 1 === 0 && newData.child('correct').val() % 1 === 0 && newData.child('answered').val() % 1 === 0 && newData.child('acc').val() % 1 === 0 && newData.child('durationSec').val() % 1 === 0 && newData.child('acc').val() * newData.child('answered').val() - newData.child('correct').val() * 100 <= newData.child('answered').val() && newData.child('correct').val() * 100 - newData.child('acc').val() * newData.child('answered').val() <= newData.child('answered').val() && (newData.child('correct').val() > 0 || newData.child('score').val() <= 0) && (newData.child('correct').val() < newData.child('answered').val() || newData.child('score').val() > 0)",
+        "name": {
+          ".validate": true
+        },
+        "score": {
+          ".validate": true
+        },
+        "acc": {
+          ".validate": true
+        },
+        "correct": {
+          ".validate": true
+        },
+        "answered": {
+          ".validate": true
+        },
+        "cells": {
+          ".validate": true
+        },
+        "durationSec": {
+          ".validate": true
+        },
+        "boardIdx": {
+          ".validate": true
+        },
+        "uid": {
+          ".validate": true
+        },
+        "ts": {
+          ".validate": true
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}
