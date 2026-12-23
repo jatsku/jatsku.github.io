@@ -406,12 +406,48 @@ function answerMatch(input,answer,alts=[]){
 function isCorrect(input,answer,alts=[]){return answerMatch(input,answer,alts)==="correct";}
 
 // ---------- setup ----------
-function renderNames(){const n=+$("playerCount").value;$("nameFields").innerHTML="";for(let i=0;i<n;i++){const inp=document.createElement("input");inp.placeholder="Mängija "+(i+1)+" nimi";inp.value=["Sander","Mängija 2","Mängija 3","Mängija 4"][i];inp.id="name"+i;$("nameFields").appendChild(inp);}}
+// Player name chosen at start (Sander 2026-12-23): solo card has its own
+// name field, same-device fields keep theirs, room join already had one.
+// Last used name is remembered on this device and prefilled everywhere.
+const PLAYER_NAME_KEY="muldvillakPlayerName",PLAYER_NAME_MAX=24;
+function cleanPlayerName(v,fallback){const s=String(v==null?"":v).trim().slice(0,PLAYER_NAME_MAX);return s||(fallback===undefined?"Mängija":fallback);}
+function savedPlayerName(){try{return cleanPlayerName(localStorage.getItem(PLAYER_NAME_KEY),"");}catch(e){return "";}}
+function rememberPlayerName(name){
+  const clean=cleanPlayerName(name,"");
+  try{if(clean)localStorage.setItem(PLAYER_NAME_KEY,clean);else localStorage.removeItem(PLAYER_NAME_KEY);}catch(e){}
+  // Keep the three start-screen name fields in sync (solo / same-device
+  // player 1 / room join) so whichever mode is picked next shows it.
+  // An empty name only clears storage; fields are left as typed.
+  if(clean)["soloName","name0","joinName"].forEach(id=>{const el=$(id);if(el&&el.value!==clean)el.value=clean;});
+  return clean;
+}
+function renderNames(){
+  const n=+$("playerCount").value;
+  const existing=Array.from({length:4},(_,i)=>{const el=$("name"+i);return el?el.value:null;});
+  $("nameFields").innerHTML="";
+  for(let i=0;i<n;i++){
+    const inp=document.createElement("input");
+    inp.type="text";inp.maxLength=PLAYER_NAME_MAX;inp.autocomplete="off";
+    inp.placeholder=i===0?"Sinu nimi":"Mängija "+(i+1)+" nimi";
+    inp.setAttribute("aria-label",inp.placeholder);
+    inp.enterKeyHint="go";
+    inp.value=existing[i]!=null?existing[i]:(i===0?savedPlayerName():"");
+    inp.id="name"+i;
+    $("nameFields").appendChild(inp);
+    bindEnterSubmit(inp,"startBtn");
+    if(i===0)inp.addEventListener("change",()=>rememberPlayerName(inp.value));
+  }
+}
 $("playerCount").addEventListener("change",renderNames);renderNames();
+(function initPlayerName(){
+  const saved=savedPlayerName();
+  const solo=$("soloName");if(solo){solo.value=saved;bindEnterSubmit(solo,"soloBtn");solo.addEventListener("change",()=>rememberPlayerName(solo.value));}
+  const join=$("joinName");if(join){if(saved&&!join.value)join.value=saved;join.addEventListener("change",()=>rememberPlayerName(join.value));}
+})();
 BOARDS.forEach((b,i)=>{const o=document.createElement("option");o.value=i;o.textContent="Laud "+(i+1)+" — "+b.categories.map(c=>c.name).join(", ");$("boardSelect").appendChild(o);});
 
 function startGame(names,bi){
-  players=names.map((name,i)=>({name:name||"Mängija "+(i+1),score:0}));
+  players=names.map((name,i)=>({name:cleanPlayerName(name,i===0?"Mängija":"Mängija "+(i+1)),score:0}));
   if(bi===-2){ // new random board, different from current
     do{bi=Math.floor(Math.random()*BOARDS.length);}while(BOARDS.length>1&&bi===boardIdx);
   }else if(bi<0)bi=Math.floor(Math.random()*BOARDS.length);
@@ -423,13 +459,14 @@ function startGame(names,bi){
 }
 $("startBtn").addEventListener("click",()=>{
   const n=+$("playerCount").value;
-  const names=Array.from({length:n},(_,i)=>$("name"+i).value.trim()||"Mängija "+(i+1));
+  const names=Array.from({length:n},(_,i)=>cleanPlayerName($("name"+i).value,i===0?"Mängija":"Mängija "+(i+1)));
+  rememberPlayerName(names[0]==="Mängija"?"":names[0]);
   startGame(names,+$("boardSelect").value);
 });
 $("soloBtn").addEventListener("click",()=>{
-  const nameEl=$("name0");
-  const name=(nameEl&&nameEl.value.trim())||"Sander";
-  $("playerCount").value="1";renderNames();$("name0").value=name;
+  const nameEl=$("soloName")||$("name0");
+  const name=cleanPlayerName(nameEl?nameEl.value:"","Mängija");
+  rememberPlayerName(name==="Mängija"?"":name);
   startGame([name],+$("boardSelect").value);
 });
 $("newBtn").addEventListener("click",()=>{stopVoice();setWakeLockWanted(false);stopTimer();if(introFinish)introFinish();$("game").classList.add("hidden");$("clueView").classList.add("hidden");$("finalView").classList.add("hidden");const rv=$("roomView");if(rv)rv.classList.add("hidden");$("setup").classList.remove("hidden");});
@@ -445,10 +482,10 @@ function renderBoard(){
   const left=25-used.size;
   $("progressFill").style.width=(used.size/25*100)+"%";
   if(players.length===1){
-    $("status").textContent="Vali ruut. Mängitud "+used.size+"/25 · alles "+left+" ruutu.";
+    $("status").textContent=players[0].name+", vali ruut. Mängitud "+used.size+"/25 · alles "+left+" ruutu.";
     const acc=stats.answered?Math.round(stats.correct/stats.answered*100)+"%":"—";
     const ss=$("soloStats");ss.classList.remove("hidden");
-    ss.innerHTML=`🎯 Õiged <b>${stats.correct}/${stats.answered}</b> (${acc}) · 🔥 Seeria <b>${stats.streak}</b> (parim ${stats.best}) · Skoor <b>${players[0].score}</b>`;
+    ss.innerHTML=`👤 <b>${escapeHtml(players[0].name)}</b>: <b>${players[0].score}</b> punkti · 🎯 Õiged <b>${stats.correct}/${stats.answered}</b> (${acc}) · 🔥 Seeria <b>${stats.streak}</b> (parim ${stats.best})`;
   }else{
     $("soloStats").classList.add("hidden");
     $("status").textContent=players[control].name+" valib ruudu. Alles: "+left+" ruutu.";
@@ -699,9 +736,9 @@ function renderFinalResults(){
   let summary="";
   if(players.length===1){
     const acc=stats.answered?Math.round(stats.correct/stats.answered*100):0;
-    summary=`<p class="grade">${soloGrade(acc,players[0].score)}</p>
+    summary=`<p class="grade">${escapeHtml(players[0].name)} — ${soloGrade(acc,players[0].score)}</p>
       <p class="summary">🎯 Õiged <b>${stats.correct}/${stats.answered}</b> (${acc}%) · 🔥 Parim seeria <b>${stats.best}</b><br>
-      Lõppskoor <b>${players[0].score}</b> punkti · mängitud ruute ${used.size}/25</p>`;
+      ${escapeHtml(players[0].name)}: lõppskoor <b>${players[0].score}</b> punkti · mängitud ruute ${used.size}/25</p>`;
   }else{
     summary=`<p class="winner">🏆 Võitja: ${escapeHtml(winners)} (${best} punkti)</p>`;
   }

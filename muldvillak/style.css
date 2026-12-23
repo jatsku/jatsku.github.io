@@ -96,7 +96,7 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:14px}
 .mode-points{margin:0;padding-left:18px;line-height:1.7;color:var(--muted)}
 .mode-card .big{margin-top:auto}
 .field{display:block;font-weight:600}
-.field select{display:block;width:100%;margin-top:8px}
+.field select,.field input{display:block;width:100%;margin-top:8px}
 #nameFields input{display:block;width:100%;margin:8px 0}
 .joinrow{display:flex;flex-direction:column;gap:8px}
 #roomMsg{color:var(--accent);font-weight:600;min-height:22px}
