@@ -114,7 +114,6 @@ footer{text-align:center;color:var(--muted);padding:18px;font-size:14px}
 .scoreboard-table .rank{font-weight:800;color:var(--accent);width:52px}
 .scoreboard-table .sb-score{font-weight:800}
 .scoreboard-table tr.sb-new td{background:var(--surface-2);font-weight:700}
-.scoreboard-sub{margin:26px 0 0;font-size:20px}
 .final-scoreboard{margin-top:22px;text-align:left}
 .final-scoreboard h3{margin:0 0 4px}
 
